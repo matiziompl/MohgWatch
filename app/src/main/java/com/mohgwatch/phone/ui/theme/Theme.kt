@@ -11,6 +11,8 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 
@@ -66,11 +68,77 @@ private fun createLightColorScheme(primary: Color, primaryContainer: Color, onPr
 
 val LocalAppBackgroundBrush = compositionLocalOf<Brush?> { null }
 
+/** Theme that a background colour lends its hue to (used by "Uzależnij od koloru tła"). */
+internal fun matchBackground(background: LogBgColor): AppTheme = when (background) {
+    LogBgColor.ORANGE -> AppTheme.ORANGE
+    LogBgColor.LIGHT_BLUE, LogBgColor.TIDE -> AppTheme.CYAN
+    LogBgColor.PURPLE, LogBgColor.VAPOR, LogBgColor.PULSE -> AppTheme.PURPLE
+    LogBgColor.DARK_GREEN, LogBgColor.ACID -> AppTheme.GREEN
+    LogBgColor.CRIMSON -> AppTheme.RED
+    LogBgColor.MONOCHROME, LogBgColor.GRAY, LogBgColor.WHITE -> AppTheme.MONOCHROME
+    else -> AppTheme.DEFAULT
+}
+
+internal fun resolvePrimaryTheme(appTheme: AppTheme, background: LogBgColor): AppTheme =
+    if (appTheme == AppTheme.MATCH_BACKGROUND) matchBackground(background) else appTheme
+
+/** Coloured backgrounds lend the accent their hue; neutral ones let it follow the primary colour. */
+internal fun resolveAccentTheme(accent: AppTheme, appTheme: AppTheme, background: LogBgColor): AppTheme {
+    if (accent != AppTheme.MATCH_BACKGROUND && accent != AppTheme.MATCH_GLUCOSE) return accent
+    val fromBackground = matchBackground(background)
+    return if (fromBackground == AppTheme.MONOCHROME || fromBackground == AppTheme.DEFAULT) {
+        resolvePrimaryTheme(appTheme, background).takeUnless { it == AppTheme.MATCH_GLUCOSE } ?: AppTheme.DEFAULT
+    } else fromBackground
+}
+
+/** Visible swatch of a concrete theme in light or dark mode; null for the derived MATCH_* options. */
+fun themeSwatch(theme: AppTheme, isDark: Boolean): Color? = when (theme) {
+    AppTheme.DEFAULT, AppTheme.TEAL -> if (isDark) Color(0xFF2DD4BF) else Color(0xFF0F766E)
+    AppTheme.BLUE -> if (isDark) Color(0xFF60A5FA) else Color(0xFF2563EB)
+    AppTheme.RED -> if (isDark) Color(0xFFF87171) else Color(0xFFDC2626)
+    AppTheme.GREEN -> if (isDark) Color(0xFF4ADE80) else Color(0xFF16A34A)
+    AppTheme.PURPLE -> if (isDark) Color(0xFFC084FC) else Color(0xFF9333EA)
+    AppTheme.ORANGE -> if (isDark) Color(0xFFFB923C) else Color(0xFFEA580C)
+    AppTheme.PINK -> if (isDark) Color(0xFFF472B6) else Color(0xFFDB2777)
+    AppTheme.AMBER -> if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
+    AppTheme.CYAN -> if (isDark) Color(0xFF22D3EE) else Color(0xFF0891B2)
+    AppTheme.MONOCHROME -> if (isDark) Color(0xFFA3A3A3) else Color(0xFF404040)
+    AppTheme.GRAY -> if (isDark) Color(0xFF9CA3AF) else Color(0xFF4B5563)
+    AppTheme.LIGHT_GRAY -> if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)
+    AppTheme.BLACK -> if (isDark) Color(0xFFE5E7EB) else Color(0xFF000000)
+    AppTheme.MATCH_BACKGROUND, AppTheme.MATCH_GLUCOSE -> null
+}
+
+private fun contrast(a: Color, b: Color): Float {
+    val (light, dark) = listOf(a.luminance(), b.luminance()).sortedDescending()
+    return (light + 0.05f) / (dark + 0.05f)
+}
+
+/** Whichever of white or the app's dark text reads better on [background]. */
+internal fun readableOn(background: Color): Color =
+    if (contrast(Color.White, background) >= contrast(TextPrimaryLight, background)) Color.White else TextPrimaryLight
+
+/**
+ * Accent roles: secondaryContainer is a soft tint (resting tonal buttons, selected chips, navigation
+ * indicator) and tertiaryContainer the full colour (active state, e.g. a running snooze).
+ */
+internal fun ColorScheme.withAccent(base: Color, isDark: Boolean): ColorScheme {
+    val soft = if (isDark) lerp(base, Color.Black, 0.6f) else lerp(base, Color.White, 0.78f)
+    val onSoft = if (isDark) lerp(base, Color.White, 0.55f) else lerp(base, Color.Black, 0.55f)
+    return copy(
+        secondary = base, onSecondary = readableOn(base),
+        secondaryContainer = soft, onSecondaryContainer = onSoft,
+        tertiary = base, onTertiary = readableOn(base),
+        tertiaryContainer = base, onTertiaryContainer = readableOn(base)
+    )
+}
+
 @Composable
 fun MohgWatchTheme(
     appTheme: AppTheme = AppTheme.DEFAULT,
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     logBackgroundColor: LogBgColor = LogBgColor.DEFAULT,
+    accentTheme: AppTheme = AppTheme.MATCH_BACKGROUND,
     content: @Composable () -> Unit
 ) {
     val darkTheme = when (themeMode) {
@@ -79,17 +147,7 @@ fun MohgWatchTheme(
         ThemeMode.DARK -> true
     }
 
-    val actualAppTheme = if (appTheme == AppTheme.MATCH_BACKGROUND) {
-        when (logBackgroundColor) {
-            LogBgColor.ORANGE -> AppTheme.ORANGE
-            LogBgColor.LIGHT_BLUE, LogBgColor.TIDE -> AppTheme.CYAN
-            LogBgColor.PURPLE, LogBgColor.VAPOR, LogBgColor.PULSE -> AppTheme.PURPLE
-            LogBgColor.DARK_GREEN, LogBgColor.ACID -> AppTheme.GREEN
-            LogBgColor.CRIMSON -> AppTheme.RED
-            LogBgColor.MONOCHROME, LogBgColor.GRAY, LogBgColor.WHITE -> AppTheme.MONOCHROME
-            else -> AppTheme.DEFAULT
-        }
-    } else appTheme
+    val actualAppTheme = resolvePrimaryTheme(appTheme, logBackgroundColor)
 
     val colorScheme = when (actualAppTheme) {
         AppTheme.DEFAULT, AppTheme.TEAL, AppTheme.MATCH_BACKGROUND, AppTheme.MATCH_GLUCOSE -> if (darkTheme) createDarkColorScheme(Teal500, Teal700, Teal400) else createLightColorScheme(Teal600, Teal400, Teal700)
@@ -123,12 +181,16 @@ fun MohgWatchTheme(
         LogBgColor.ACID -> Brush.linearGradient(listOf(Color(0xFFCBFF00), Color(0xFF0C1100)))
     }
 
+    val accent = themeSwatch(resolveAccentTheme(accentTheme, appTheme, logBackgroundColor), darkTheme)
+        ?: themeSwatch(AppTheme.DEFAULT, darkTheme)!!
+    val accentScheme = colorScheme.withAccent(accent, darkTheme)
+
     val finalColorScheme = if (logBackgroundColor != LogBgColor.DEFAULT) {
-        colorScheme.copy(
+        accentScheme.copy(
             background = Color.Transparent,
             surface = if (darkTheme) Color(0x80000000) else Color(0xCCFFFFFF)
         )
-    } else colorScheme
+    } else accentScheme
 
     val view = LocalView.current
     if (!view.isInEditMode) {

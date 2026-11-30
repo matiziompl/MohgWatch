@@ -19,11 +19,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.mohgwatch.core.model.AlarmSoundType
+import com.mohgwatch.core.model.DataSource
+import com.mohgwatch.core.model.SoundRepeat
+import com.mohgwatch.core.model.soundRepeat
+import com.mohgwatch.core.model.withSoundRepeat
 import com.mohgwatch.core.model.TrendDirection
+import com.mohgwatch.phone.util.tr
 import com.mohgwatch.core.model.TrendHaptics
 import com.mohgwatch.core.model.TrendVibrationPattern
 import com.mohgwatch.core.model.UserSettings
 import com.mohgwatch.phone.data.SettingsStore
+import com.mohgwatch.phone.ui.components.SettingsCard
 import com.mohgwatch.phone.ui.components.SettingsPage
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -44,7 +51,8 @@ fun SettingsNotificationsScreen(
     onChangeThresholds: () -> Unit = {},
     onTestHaptics: () -> Unit = {},
     onTestSounds: () -> Unit = {},
-    onOpenDiagnostics: () -> Unit = {}
+    onOpenDiagnostics: () -> Unit = {},
+    onOpenOngoingNotification: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -89,258 +97,297 @@ fun SettingsNotificationsScreen(
 
             when (section) {
                 NotificationSettingsSection.GLUCOSE -> {
-                    NotificationToggle(
-                        title = "Alarmy poza zakresem",
-                        description = "Włącz alarmy telefonu i zegarka po przekroczeniu progów z Ustawienia → Glukoza i progi.",
-                        checked = currentSettings.notifyOutOfRange,
-                        onCheckedChange = { save(currentSettings.copy(notifyOutOfRange = it), true) }
-                    )
-                    HorizontalDivider(Modifier.padding(vertical = 16.dp))
-                    NotificationToggle(
-                        title = "Zwykłe powiadomienia na zegarku",
-                        description = "Wyświetlaj powiadomienie z odczytem glukozy na zegarku. Wibracje można ustawić osobno.",
-                        checked = currentSettings.watchNotifyOutOfRange,
-                        onCheckedChange = { save(currentSettings.copy(watchNotifyOutOfRange = it), true) }
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    OutlinedButton(onClick = onChangeThresholds, modifier = Modifier.fillMaxWidth()) {
-                        Text("Zmień progi")
+                    SettingsCard {
+                        NotificationToggle(
+                            title = "Alarmy poza zakresem",
+                            description = "Włącz alarmy telefonu i zegarka po przekroczeniu progów z Ustawienia → Glukoza i progi.",
+                            checked = currentSettings.notifyOutOfRange,
+                            onCheckedChange = { save(currentSettings.copy(notifyOutOfRange = it), true) }
+                        )
+                        HorizontalDivider(Modifier.padding(vertical = 16.dp))
+                        NotificationToggle(
+                            title = "Zwykłe powiadomienia na zegarku",
+                            description = "Wyświetlaj powiadomienie z odczytem glukozy na zegarku. Wibracje można ustawić osobno.",
+                            checked = currentSettings.watchNotifyOutOfRange,
+                            onCheckedChange = { save(currentSettings.copy(watchNotifyOutOfRange = it), true) }
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        OutlinedButton(onClick = onChangeThresholds, modifier = Modifier.fillMaxWidth()) {
+                            Text("Zmień progi")
+                        }
                     }
                 }
 
                 NotificationSettingsSection.HAPTICS -> {
-                    Text(
-                        "Wibracje uruchamia wejście poniżej lub powyżej progów alarmowych z Ustawienia → Glukoza i progi. Wartości równe progom są w zakresie. Sama zmiana strzałki nie wibruje. Mocne i długie wzory używają maksymalnej siły silnika.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (!currentSettings.notifyOutOfRange) {
-                        Spacer(Modifier.height(8.dp))
+                    SettingsCard {
                         Text(
-                            "Niski i wysoki cukier nie wibrują, gdy „Alarmy poza zakresem” są wyłączone. Ich indywidualne ustawienia pozostają zapisane.",
+                            "Wibracje uruchamia wejście poniżej lub powyżej progów alarmowych z Ustawienia → Glukoza i progi. Wartości równe progom są w zakresie. Sama zmiana strzałki nie wibruje. Mocne i długie wzory używają maksymalnej siły silnika.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        if (!currentSettings.notifyOutOfRange) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "Niski i wysoki cukier nie wibrują, gdy „Alarmy poza zakresem” są wyłączone. Ich indywidualne ustawienia pozostają zapisane.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                     TrendDirection.entries.forEach { direction ->
-                        Spacer(Modifier.height(16.dp))
-                        val enabled = when (direction) {
-                            TrendDirection.RISING -> currentSettings.alertHighHapticEnabled
-                            TrendDirection.FALLING -> currentSettings.alertLowHapticEnabled
-                            TrendDirection.STABLE -> currentSettings.trendStableEnabled
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(direction.label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                            Switch(checked = enabled, onCheckedChange = { checked ->
-                                val updated = when (direction) {
-                                    TrendDirection.RISING -> currentSettings.copy(alertHighHapticEnabled = checked)
-                                    TrendDirection.FALLING -> currentSettings.copy(alertLowHapticEnabled = checked)
-                                    TrendDirection.STABLE -> currentSettings.copy(trendStableEnabled = checked)
-                                }
-                                save(updated, true)
-                            })
-                        }
-                        TrendVibrationPattern.entries.forEach { pattern ->
-                            val selected = TrendHaptics.patternFor(currentSettings, direction) == pattern
-                            Row(
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(
-                                    selected = selected,
-                                    enabled = enabled || direction != TrendDirection.STABLE,
-                                    role = Role.RadioButton,
-                                    onClick = {
-                                        val updated = when (direction) {
-                                            TrendDirection.RISING -> currentSettings.copy(trendRisingPattern = pattern)
-                                            TrendDirection.FALLING -> currentSettings.copy(trendFallingPattern = pattern)
-                                            TrendDirection.STABLE -> currentSettings.copy(trendStablePattern = pattern)
-                                        }
-                                        save(updated, true)
+                        SettingsCard {
+                            val enabled = when (direction) {
+                                TrendDirection.RISING -> currentSettings.alertHighHapticEnabled
+                                TrendDirection.FALLING -> currentSettings.alertLowHapticEnabled
+                                TrendDirection.STABLE -> currentSettings.trendStableEnabled
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(direction.label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                                Switch(checked = enabled, onCheckedChange = { checked ->
+                                    val updated = when (direction) {
+                                        TrendDirection.RISING -> currentSettings.copy(alertHighHapticEnabled = checked)
+                                        TrendDirection.FALLING -> currentSettings.copy(alertLowHapticEnabled = checked)
+                                        TrendDirection.STABLE -> currentSettings.copy(trendStableEnabled = checked)
                                     }
-                                ),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(
-                                    selected = selected,
-                                    enabled = enabled || direction != TrendDirection.STABLE,
-                                    onClick = null
-                                )
-                                Text(pattern.label, style = MaterialTheme.typography.bodyMedium)
+                                    save(updated, true)
+                                })
+                            }
+                            TrendVibrationPattern.entries.forEach { pattern ->
+                                val selected = TrendHaptics.patternFor(currentSettings, direction) == pattern
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(
+                                        selected = selected,
+                                        enabled = enabled || direction != TrendDirection.STABLE,
+                                        role = Role.RadioButton,
+                                        onClick = {
+                                            val updated = when (direction) {
+                                                TrendDirection.RISING -> currentSettings.copy(trendRisingPattern = pattern)
+                                                TrendDirection.FALLING -> currentSettings.copy(trendFallingPattern = pattern)
+                                                TrendDirection.STABLE -> currentSettings.copy(trendStablePattern = pattern)
+                                            }
+                                            save(updated, true)
+                                        }
+                                    ),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    RadioButton(
+                                        selected = selected,
+                                        enabled = enabled || direction != TrendDirection.STABLE,
+                                        onClick = null
+                                    )
+                                    Text(pattern.label, style = MaterialTheme.typography.bodyMedium)
+                                }
                             }
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        "Dotychczasowy wzór „Spada” oznacza niski cukier, „Rośnie” wysoki, a „Stabilnie” powrót do zakresu. Powrót do zakresu jest opcjonalny i nie przerywa trwającego alarmu.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    OutlinedButton(onClick = onTestHaptics, modifier = Modifier.fillMaxWidth()) {
-                        Text("Testuj wibracje")
+                    SettingsCard {
+                        Text(
+                            "Dotychczasowy wzór „Spada” oznacza niski cukier, „Rośnie” wysoki, a „Stabilnie” powrót do zakresu. Powrót do zakresu jest opcjonalny i nie przerywa trwającego alarmu.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        OutlinedButton(onClick = onTestHaptics, modifier = Modifier.fillMaxWidth()) {
+                            Text("Testuj wibracje")
+                        }
                     }
                 }
 
                 NotificationSettingsSection.SOUNDS -> {
                     if (currentSettings.notifyOutOfRange) {
-                        SoundPickerButton("Wybierz dźwięk dla niskiego cukru") {
-                            launchRingtonePicker(lowGlucoseSoundLauncher, currentSettings.lowGlucoseSoundUri)
+                        SettingsCard {
+                            SoundPickerButton("Wybierz dźwięk dla niskiego cukru") {
+                                launchRingtonePicker(lowGlucoseSoundLauncher, currentSettings.lowGlucoseSoundUri)
+                            }
+                            SoundRepeatControl(AlarmSoundType.LOW, currentSettings) { save(it) }
                         }
-                        Spacer(Modifier.height(8.dp))
-                        SoundPickerButton("Wybierz dźwięk dla wysokiego cukru") {
-                            launchRingtonePicker(highGlucoseSoundLauncher, currentSettings.highGlucoseSoundUri)
+                        SettingsCard {
+                            SoundPickerButton("Wybierz dźwięk dla wysokiego cukru") {
+                                launchRingtonePicker(highGlucoseSoundLauncher, currentSettings.highGlucoseSoundUri)
+                            }
+                            SoundRepeatControl(AlarmSoundType.HIGH, currentSettings) { save(it) }
                         }
                     } else {
-                        Text("Wybór dźwięków glukozy jest dostępny po włączeniu „Alarmy poza zakresem”.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    if (currentSettings.notifyDisconnect) {
-                        Spacer(Modifier.height(8.dp))
-                        SoundPickerButton("Wybierz dźwięk rozłączenia") {
-                            launchRingtonePicker(disconnectSoundLauncher, currentSettings.disconnectSoundUri)
+                        SettingsCard {
+                            Text("Wybór dźwięków glukozy jest dostępny po włączeniu „Alarmy poza zakresem”.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    Spacer(Modifier.height(24.dp))
-                    var volume by remember(currentSettings.notificationVolume) {
-                        mutableFloatStateOf(currentSettings.notificationVolume)
+                    if (currentSettings.notifyDisconnect) {
+                        SettingsCard {
+                            SoundPickerButton("Wybierz dźwięk rozłączenia") {
+                                launchRingtonePicker(disconnectSoundLauncher, currentSettings.disconnectSoundUri)
+                            }
+                            SoundRepeatControl(AlarmSoundType.DISCONNECT, currentSettings) { save(it) }
+                        }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Głośność dzienna", modifier = Modifier.weight(1f))
-                        Text("${(volume * 100).roundToInt()}%", fontWeight = FontWeight.Bold)
-                    }
-                    Slider(value = volume, onValueChange = { volume = it },
-                        onValueChangeFinished = { save(currentSettings.copy(notificationVolume = volume)) },
-                        valueRange = 0f..1f, steps = 99)
-                    Spacer(Modifier.height(24.dp))
-                    Text("Opóźnienie głośnego alarmu", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(8.dp))
-                    Text("Czas po którym aplikacja zagra głośny alarm, jeśli nie pominiesz cichego powiadomienia.",
+                    Text("Powtarzanie dotyczy jednego alarmu: dźwięk gra kolejno do wybranej liczby odtworzeń albo do upływu czasu, najdłużej ${SoundRepeat.MAX_SECONDS / 60} min. Przerywają go „Przerwij wszystkie alerty”, wyciszenie, „Pomiń”, przycisk na zegarku oraz założenie zegarka, jeśli wtedy telefon ma milczeć. Testy dźwięków używają tych ustawień.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    var delaySeconds by remember(currentSettings.notificationSoundDelaySeconds) {
-                        mutableIntStateOf(currentSettings.notificationSoundDelaySeconds)
+                    SettingsCard {
+                        var volume by remember(currentSettings.notificationVolume) {
+                            mutableFloatStateOf(currentSettings.notificationVolume)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Głośność dzienna", modifier = Modifier.weight(1f))
+                            Text("${(volume * 100).roundToInt()}%", fontWeight = FontWeight.Bold)
+                        }
+                        Slider(value = volume, onValueChange = { volume = it },
+                            onValueChangeFinished = { save(currentSettings.copy(notificationVolume = volume)) },
+                            valueRange = 0f..1f, steps = 99)
                     }
-                    Spacer(Modifier.height(16.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Opóźnienie:", modifier = Modifier.weight(1f))
-                        Text("$delaySeconds s", fontWeight = FontWeight.Bold)
-                    }
-                    Slider(value = delaySeconds.toFloat(), onValueChange = { delaySeconds = it.roundToInt() },
-                        onValueChangeFinished = { save(currentSettings.copy(notificationSoundDelaySeconds = delaySeconds)) },
-                        valueRange = 0f..30f, steps = 29)
-                    Spacer(Modifier.height(16.dp))
-                    OutlinedButton(onClick = onTestSounds, modifier = Modifier.fillMaxWidth()) {
-                        Text("Testuj dźwięki")
+                    SettingsCard {
+                        Text("Opóźnienie głośnego alarmu", style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(8.dp))
+                        Text("Czas po którym aplikacja zagra głośny alarm, jeśli nie pominiesz cichego powiadomienia.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        var delaySeconds by remember(currentSettings.notificationSoundDelaySeconds) {
+                            mutableIntStateOf(currentSettings.notificationSoundDelaySeconds)
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Opóźnienie:", modifier = Modifier.weight(1f))
+                            Text("$delaySeconds s", fontWeight = FontWeight.Bold)
+                        }
+                        Slider(value = delaySeconds.toFloat(), onValueChange = { delaySeconds = it.roundToInt() },
+                            onValueChangeFinished = { save(currentSettings.copy(notificationSoundDelaySeconds = delaySeconds)) },
+                            valueRange = 0f..30f, steps = 29)
+                        Spacer(Modifier.height(16.dp))
+                        OutlinedButton(onClick = onTestSounds, modifier = Modifier.fillMaxWidth()) {
+                            Text("Testuj dźwięki")
+                        }
                     }
                 }
 
                 NotificationSettingsSection.NIGHT -> {
-                    NotificationToggle("Tryb nocny głośności", checked = currentSettings.nightModeEnabled,
-                        onCheckedChange = { save(currentSettings.copy(nightModeEnabled = it)) })
+                    SettingsCard {
+                        NotificationToggle("Tryb nocny głośności", checked = currentSettings.nightModeEnabled,
+                            onCheckedChange = { save(currentSettings.copy(nightModeEnabled = it)) })
+                        if (currentSettings.nightModeEnabled) {
+                            Spacer(Modifier.height(16.dp))
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                OutlinedTextField(value = currentSettings.nightStartTime,
+                                    onValueChange = { save(currentSettings.copy(nightStartTime = it)) },
+                                    label = { Text("Od (HH:mm)") }, modifier = Modifier.weight(1f), singleLine = true)
+                                OutlinedTextField(value = currentSettings.nightEndTime,
+                                    onValueChange = { save(currentSettings.copy(nightEndTime = it)) },
+                                    label = { Text("Do (HH:mm)") }, modifier = Modifier.weight(1f), singleLine = true)
+                            }
+                            Spacer(Modifier.height(24.dp))
+                            var nightVolume by remember(currentSettings.nightNotificationVolume) {
+                                mutableFloatStateOf(currentSettings.nightNotificationVolume)
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Głośność nocna", modifier = Modifier.weight(1f))
+                                Text("${(nightVolume * 100).roundToInt()}%", fontWeight = FontWeight.Bold)
+                            }
+                            Slider(value = nightVolume, onValueChange = { nightVolume = it },
+                                onValueChangeFinished = { save(currentSettings.copy(nightNotificationVolume = nightVolume)) },
+                                valueRange = 0f..1f, steps = 99)
+                        }
+                    }
                     if (currentSettings.nightModeEnabled) {
-                        Spacer(Modifier.height(16.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            OutlinedTextField(value = currentSettings.nightStartTime,
-                                onValueChange = { save(currentSettings.copy(nightStartTime = it)) },
-                                label = { Text("Od (HH:mm)") }, modifier = Modifier.weight(1f), singleLine = true)
-                            OutlinedTextField(value = currentSettings.nightEndTime,
-                                onValueChange = { save(currentSettings.copy(nightEndTime = it)) },
-                                label = { Text("Do (HH:mm)") }, modifier = Modifier.weight(1f), singleLine = true)
+                        SettingsCard {
+                            NotificationToggle(
+                                title = "Zwykłe powiadomienia telefonu w nocy",
+                                description = "Odtwarzaj alerty telefonu w czasie nocy nawet wtedy, gdy zegarek jest założony na ręku (pomija wyciszanie przez zegarek).",
+                                checked = currentSettings.nightPhoneNotificationsEnabled,
+                                onCheckedChange = { save(currentSettings.copy(nightPhoneNotificationsEnabled = it)) }
+                            )
                         }
-                        Spacer(Modifier.height(24.dp))
-                        var nightVolume by remember(currentSettings.nightNotificationVolume) {
-                            mutableFloatStateOf(currentSettings.nightNotificationVolume)
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Głośność nocna", modifier = Modifier.weight(1f))
-                            Text("${(nightVolume * 100).roundToInt()}%", fontWeight = FontWeight.Bold)
-                        }
-                        Slider(value = nightVolume, onValueChange = { nightVolume = it },
-                            onValueChangeFinished = { save(currentSettings.copy(nightNotificationVolume = nightVolume)) },
-                            valueRange = 0f..1f, steps = 99)
-                        Spacer(Modifier.height(16.dp))
-                        NotificationToggle(
-                            title = "Zwykłe powiadomienia telefonu w nocy",
-                            description = "Odtwarzaj alerty telefonu w czasie nocy nawet wtedy, gdy zegarek jest założony na ręku (pomija wyciszanie przez zegarek).",
-                            checked = currentSettings.nightPhoneNotificationsEnabled,
-                            onCheckedChange = { save(currentSettings.copy(nightPhoneNotificationsEnabled = it)) }
-                        )
                     }
                 }
 
                 NotificationSettingsSection.CONNECTION -> {
-                    NotificationToggle(
-                        title = "Rozłączenie / Błędy sieci",
-                        description = "Informacja o braku nowych odczytów. Dźwięk respektuje ustawienia „Nadgarstek i wyciszanie”, tak jak alarmy glukozy. Szczegóły błędów pozostają w diagnostyce.",
-                        checked = currentSettings.notifyDisconnect,
-                        onCheckedChange = { save(currentSettings.copy(notifyDisconnect = it)) }
-                    )
-                    HorizontalDivider(Modifier.padding(vertical = 16.dp))
-                    var staleMinutes by remember(currentSettings.staleDataMinutes) {
-                        mutableFloatStateOf(currentSettings.staleDataMinutes.coerceIn(1, 60).toFloat())
+                    SettingsCard {
+                        NotificationToggle(
+                            title = "Rozłączenie / Błędy sieci",
+                            description = "Informacja o braku nowych odczytów. Dźwięk respektuje ustawienia „Nadgarstek i wyciszanie”, tak jak alarmy glukozy. Szczegóły błędów pozostają w diagnostyce.",
+                            checked = currentSettings.notifyDisconnect,
+                            onCheckedChange = { save(currentSettings.copy(notifyDisconnect = it)) }
+                        )
                     }
-                    Text("Dane przeterminowane po: ${staleMinutes.roundToInt()} min", style = MaterialTheme.typography.titleMedium)
-                    Slider(
-                        value = staleMinutes,
-                        onValueChange = { staleMinutes = it },
-                        onValueChangeFinished = {
-                            save(latestSettings.copy(staleDataMinutes = staleMinutes.roundToInt().coerceIn(1, 60)), true)
-                        },
-                        valueRange = 1f..60f,
-                        steps = 58
-                    )
-                    Text(
-                        "Po tym czasie komplikacje zegarka pokazują - -. Ten sam limit obowiązuje dla aktualności pomiarów i alarmu braku danych.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    NotificationToggle(
-                        title = "Brak nowych danych na zegarku",
-                        description = "Powiadom na zegarku po upływie wybranego limitu aktualności. Zegarek sprawdza to także bez telefonu.",
-                        checked = currentSettings.notifyStaleDataWatch,
-                        onCheckedChange = { save(currentSettings.copy(notifyStaleDataWatch = it), true) }
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    OutlinedButton(onClick = onOpenDiagnostics, modifier = Modifier.fillMaxWidth()) {
-                        Text("Otwórz diagnostykę")
+                    SettingsCard {
+                        // Each source keeps its own limit, so tuning xDrip+ never changes the LibreLinkUp value.
+                        val xdrip = currentSettings.dataSource == DataSource.XDRIP
+                        var staleMinutes by remember(currentSettings.activeStaleDataMinutes, xdrip) {
+                            mutableFloatStateOf(currentSettings.activeStaleDataMinutes.toFloat())
+                        }
+                        Text("Dane przeterminowane po: ${staleMinutes.roundToInt()} min (${currentSettings.dataSource.displayName})", style = MaterialTheme.typography.titleMedium)
+                        Slider(
+                            value = staleMinutes,
+                            onValueChange = { staleMinutes = it },
+                            onValueChangeFinished = {
+                                val minutes = staleMinutes.roundToInt().coerceIn(1, 60)
+                                save(if (xdrip) latestSettings.copy(xdripStaleDataMinutes = minutes) else latestSettings.copy(staleDataMinutes = minutes), true)
+                            },
+                            valueRange = 1f..60f,
+                            steps = 58
+                        )
+                        Text(
+                            "Po tym czasie komplikacje zegarka pokazują - -. Ten sam limit obowiązuje dla aktualności pomiarów i alarmu braku danych. Każde źródło ma własny limit; dla xDrip+ domyślnie 15 min, bo G7 wysyła odczyt co 5 min.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        HorizontalDivider(Modifier.padding(vertical = 16.dp))
+                        NotificationToggle(
+                            title = "Brak nowych danych na zegarku",
+                            description = "Powiadom na zegarku po upływie wybranego limitu aktualności. Zegarek sprawdza to także bez telefonu.",
+                            checked = currentSettings.notifyStaleDataWatch,
+                            onCheckedChange = { save(currentSettings.copy(notifyStaleDataWatch = it), true) }
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        OutlinedButton(onClick = onOpenDiagnostics, modifier = Modifier.fillMaxWidth()) {
+                            Text("Otwórz diagnostykę")
+                        }
                     }
                 }
 
                 NotificationSettingsSection.WRIST -> {
-                    NotificationToggle(
-                        title = "Obecność zegarka w powiadomieniu",
-                        description = "Pokazuj informację 'Na ręku' lub 'Zdjęty' w stałym powiadomieniu telefonu.",
-                        checked = currentSettings.showWristStatusInNotification,
-                        onCheckedChange = { save(currentSettings.copy(showWristStatusInNotification = it)) }
-                    )
-                    HorizontalDivider(Modifier.padding(vertical = 16.dp))
-                    val watchWristEnabled = currentSettings.watchWristNotifyMode != "none"
-                    NotificationToggle(
-                        title = "Powiadomienia na zegarku o zdjęciu z ręki",
-                        description = "Wysyłaj powiadomienie na zegarek informujące o zdjęciu zegarka z ręki.",
-                        checked = watchWristEnabled,
-                        onCheckedChange = { save(currentSettings.copy(watchWristNotifyMode = if (it) "both" else "none"), true) }
-                    )
-                    if (watchWristEnabled) {
+                    SettingsCard {
+                        Text(tr("Stałe powiadomienie", "Ongoing notification"), style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            tr("Status zegarka, źródło danych i pozostałe opcje stałego powiadomienia są teraz w Wygląd → Stałe powiadomienie.",
+                                "Watch status, data source and other ongoing-notification options are now in Appearance → Ongoing notification."),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         Spacer(Modifier.height(8.dp))
-                        // Wrap the two choices vertically so long labels fit at larger font sizes.
-                        listOf("both" to "Założenie i zdjęcie", "off_only" to "Tylko zdjęcie").forEach { (mode, label) ->
-                            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(
-                                selected = currentSettings.watchWristNotifyMode == mode,
-                                role = Role.RadioButton,
-                                onClick = { save(currentSettings.copy(watchWristNotifyMode = mode), true) }
-                            ), verticalAlignment = Alignment.CenterVertically) {
-                                RadioButton(selected = currentSettings.watchWristNotifyMode == mode, onClick = null)
-                                Text(label)
+                        OutlinedButton(onClick = onOpenOngoingNotification) {
+                            Text(tr("Otwórz ustawienia powiadomienia", "Open notification settings"))
+                        }
+                    }
+                    SettingsCard {
+                        val watchWristEnabled = currentSettings.watchWristNotifyMode != "none"
+                        NotificationToggle(
+                            title = "Powiadomienia na zegarku o zdjęciu z ręki",
+                            description = "Wysyłaj powiadomienie na zegarek informujące o zdjęciu zegarka z ręki.",
+                            checked = watchWristEnabled,
+                            onCheckedChange = { save(currentSettings.copy(watchWristNotifyMode = if (it) "both" else "none"), true) }
+                        )
+                        if (watchWristEnabled) {
+                            Spacer(Modifier.height(8.dp))
+                            // Wrap the two choices vertically so long labels fit at larger font sizes.
+                            listOf("both" to "Założenie i zdjęcie", "off_only" to "Tylko zdjęcie").forEach { (mode, label) ->
+                                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(
+                                    selected = currentSettings.watchWristNotifyMode == mode,
+                                    role = Role.RadioButton,
+                                    onClick = { save(currentSettings.copy(watchWristNotifyMode = mode), true) }
+                                ), verticalAlignment = Alignment.CenterVertically) {
+                                    RadioButton(selected = currentSettings.watchWristNotifyMode == mode, onClick = null)
+                                    Text(label)
+                                }
                             }
                         }
                     }
-                    HorizontalDivider(Modifier.padding(vertical = 16.dp))
-                    NotificationToggle(
-                        title = "Wycisz telefon przy obecności zegarka",
-                        description = "Gdy zegarek jest połączony i założony na ręku, telefon nie odtwarza głośnego alarmu. W razie rozłączenia telefon zadzwoni normalnie.",
-                        checked = currentSettings.mutePhoneWhenWatchConnected,
-                        onCheckedChange = { save(currentSettings.copy(mutePhoneWhenWatchConnected = it)) }
-                    )
+                    SettingsCard {
+                        NotificationToggle(
+                            title = "Wycisz telefon przy obecności zegarka",
+                            description = "Gdy zegarek jest połączony i założony na ręku, telefon nie odtwarza głośnego alarmu. W razie rozłączenia telefon zadzwoni normalnie.",
+                            checked = currentSettings.mutePhoneWhenWatchConnected,
+                            onCheckedChange = { save(currentSettings.copy(mutePhoneWhenWatchConnected = it)) }
+                        )
+                    }
                 }
             }
         }
@@ -364,6 +411,45 @@ private fun NotificationToggle(
         }
         Spacer(Modifier.width(12.dp))
         Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+/** Repetition of one alarm sound: whole plays or a looping duration (the last play may be cut short). */
+@Composable
+private fun SoundRepeatControl(type: AlarmSoundType, settings: UserSettings, onChange: (UserSettings) -> Unit) {
+    val repeat = settings.soundRepeat(type)
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(SoundRepeat.COUNT to "Liczba odtworzeń", SoundRepeat.DURATION to "Czas trwania").forEach { (mode, label) ->
+                FilterChip(
+                    selected = repeat.mode == mode,
+                    onClick = { onChange(settings.withSoundRepeat(type, repeat.copy(mode = mode))) },
+                    label = { Text(label) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        if (repeat.isDuration) {
+            var seconds by remember(repeat.seconds) { mutableFloatStateOf(repeat.seconds.toFloat()) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Graj przez", modifier = Modifier.weight(1f))
+                Text("${seconds.roundToInt()} s", fontWeight = FontWeight.Bold)
+            }
+            Slider(value = seconds, onValueChange = { seconds = it },
+                onValueChangeFinished = { onChange(settings.withSoundRepeat(type, repeat.copy(seconds = seconds.roundToInt()))) },
+                valueRange = SoundRepeat.MIN_SECONDS.toFloat()..SoundRepeat.MAX_SECONDS.toFloat(),
+                steps = (SoundRepeat.MAX_SECONDS - SoundRepeat.MIN_SECONDS) / SoundRepeat.SECONDS_STEP - 1)
+        } else {
+            var count by remember(repeat.count) { mutableFloatStateOf(repeat.count.toFloat()) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Odtworzenia pliku", modifier = Modifier.weight(1f))
+                Text("${count.roundToInt()}×", fontWeight = FontWeight.Bold)
+            }
+            Slider(value = count, onValueChange = { count = it },
+                onValueChangeFinished = { onChange(settings.withSoundRepeat(type, repeat.copy(count = count.roundToInt()))) },
+                valueRange = SoundRepeat.MIN_COUNT.toFloat()..SoundRepeat.MAX_COUNT.toFloat(),
+                steps = SoundRepeat.MAX_COUNT - SoundRepeat.MIN_COUNT - 1)
+        }
     }
 }
 

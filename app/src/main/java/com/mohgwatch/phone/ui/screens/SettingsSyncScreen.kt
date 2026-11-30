@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.mohgwatch.core.model.DataSource
 import com.mohgwatch.core.model.UserSettings
 import com.mohgwatch.phone.data.CredentialStore
 import com.mohgwatch.phone.data.SettingsStore
@@ -39,7 +40,7 @@ fun SettingsSyncScreen(onBack: () -> Unit) {
         scope.launch {
             settingsStore.saveSettings(newSettings)
             dataLayerSender.sendSettings(newSettings)
-            if (newSettings.isSyncEnabled && CredentialStore(context).hasCredentials()) afterSave()
+            if (newSettings.isSyncEnabled && CredentialStore(context).isReady(newSettings.dataSource)) afterSave()
         }
     }
 
@@ -48,16 +49,22 @@ fun SettingsSyncScreen(onBack: () -> Unit) {
 
         SyncCard {
             Text(tr("Synchronizacja", "Synchronization"), style = MaterialTheme.typography.titleMedium)
-            Text(tr("Jak często odpytywać LibreLinkUp", "How often to poll LibreLinkUp"),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(1, 2, 3, 5).forEach { interval ->
-                    FilterChip(
-                        selected = settings.pollIntervalMinutes == interval,
-                        onClick = { save(settings.copy(pollIntervalMinutes = interval)) { GlucoseSyncService.forceSync(context) } },
-                        label = { Text("${interval}m") },
-                        modifier = Modifier.weight(1f)
-                    )
+            if (settings.dataSource == DataSource.XDRIP) {
+                Text(tr("xDrip+ wysyła odczyty sam, więc MohgWatch go nie odpytuje. Co ${UserSettings.XDRIP_CHECK_MINUTES} min sprawdza tylko, czy dane są świeże. Interwał LibreLinkUp pozostaje zapisany.",
+                    "xDrip+ sends readings itself, so MohgWatch does not poll it. Every ${UserSettings.XDRIP_CHECK_MINUTES} min it only checks that data is fresh. The LibreLinkUp interval stays saved."),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                Text(tr("Jak często odpytywać LibreLinkUp", "How often to poll LibreLinkUp"),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(1, 2, 3, 5).forEach { interval ->
+                        FilterChip(
+                            selected = settings.pollIntervalMinutes == interval,
+                            onClick = { save(settings.copy(pollIntervalMinutes = interval)) { GlucoseSyncService.forceSync(context) } },
+                            label = { Text("${interval}m") },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
             if (!settings.isSyncEnabled) {
@@ -108,12 +115,5 @@ fun SettingsSyncScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun SyncCard(content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
-    }
-}
+private fun SyncCard(content: @Composable ColumnScope.() -> Unit) =
+    com.mohgwatch.phone.ui.components.SettingsCard(verticalArrangement = Arrangement.spacedBy(8.dp), content = content)

@@ -38,6 +38,8 @@ coreKtx = "1.15.0"
 
 # Testing
 junit = "4.13.2"
+robolectric = "4.14.1"
+androidxTestCore = "1.6.1"
 coroutinesTest = "1.9.0"
 
 [libraries]
@@ -95,6 +97,8 @@ glance-appwidget = { group = "androidx.glance", name = "glance-appwidget", versi
 
 # Testing
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+androidx-test-core = { group = "androidx.test", name = "core", version.ref = "androidxTestCore" }
 coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutinesTest" }
 
 [plugins]

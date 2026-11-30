@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.mohgwatch.core.model.DisconnectLog
 import com.mohgwatch.core.model.DisconnectReason
+import com.mohgwatch.core.model.DataSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -21,13 +22,14 @@ class LogsStore(private val context: Context) {
         if (csv.isBlank()) return@map emptyList()
         csv.split(";").mapNotNull {
             val parts = it.split(",")
-            if (parts.size == 4) {
+            if (parts.size == 4 || parts.size == 5) {
                 try {
                     DisconnectLog(
                         id = parts[0],
                         disconnectTime = parts[1].toLong(),
                         reconnectTime = if (parts[2] == "null") null else parts[2].toLong(),
-                        reason = DisconnectReason.valueOf(parts[3])
+                        reason = DisconnectReason.valueOf(parts[3]),
+                        source = parts.getOrNull(4)?.let { name -> DataSource.entries.firstOrNull { it.name == name } }
                     )
                 } catch (e: Exception) { null }
             } else null
@@ -37,7 +39,7 @@ class LogsStore(private val context: Context) {
     suspend fun saveLogs(logs: List<DisconnectLog>) {
         context.logsDataStore.edit { prefs ->
             val csv = logs.joinToString(";") {
-                "${it.id},${it.disconnectTime},${it.reconnectTime ?: "null"},${it.reason.name}"
+                "${it.id},${it.disconnectTime},${it.reconnectTime ?: "null"},${it.reason.name}" + (it.source?.let { s -> ",${s.name}" } ?: "")
             }
             prefs[LOGS_KEY] = csv
         }

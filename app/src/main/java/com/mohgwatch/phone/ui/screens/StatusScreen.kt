@@ -69,8 +69,8 @@ fun StatusScreen(onNavigate: (Screen) -> Unit) {
 
     var credentialsPresent by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        credentialsPresent = credentialStore.hasCredentials()
+    LaunchedEffect(settings.dataSource) {
+        credentialsPresent = credentialStore.isReady(settings.dataSource)
     }
     LaunchedEffect(refreshing) {
         if (!refreshing) return@LaunchedEffect
@@ -137,7 +137,8 @@ fun StatusScreen(onNavigate: (Screen) -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    tr("Ostatni odczyt z LibreLinkUp", "Last reading from LibreLinkUp"),
+                    if (settings.showSourceOnStatus) tr("Ostatni odczyt z ${settings.dataSource.displayName}", "Last reading from ${settings.dataSource.displayName}")
+                    else tr("Ostatni odczyt", "Last reading"),
                     style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

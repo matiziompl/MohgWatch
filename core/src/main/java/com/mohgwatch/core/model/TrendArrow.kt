@@ -19,5 +19,18 @@ enum class TrendArrow(val apiValue: Int, val symbol: String, val description: St
         /** Mapuje wartość z API na enum */
         fun fromApiValue(value: Int): TrendArrow =
             entries.find { it.apiValue == value } ?: UNKNOWN
+
+        /**
+         * Dexcom-style names (xDrip+ BgSlopeName, sgv.json direction). By rate: SingleUp is 2–3 mg/dL/min,
+         * which LibreLinkUp already reports as its fastest arrow (>2), so both double and single arrows map to *_FAST.
+         */
+        fun fromDexcomName(name: String?): TrendArrow = when (name?.trim()) {
+            "DoubleUp", "SingleUp" -> RISING_FAST
+            "FortyFiveUp" -> RISING
+            "Flat" -> STABLE
+            "FortyFiveDown" -> FALLING
+            "SingleDown", "DoubleDown" -> FALLING_FAST
+            else -> UNKNOWN
+        }
     }
 }

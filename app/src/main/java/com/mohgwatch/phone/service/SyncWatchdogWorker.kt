@@ -19,7 +19,7 @@ class SyncWatchdogWorker(
         val settings = settingsStore.getSettings()
         if (settings.isSyncEnabled) {
             val lastSync = GlucoseHistoryStore(applicationContext).lastSuccessfulSync()
-            val maxAllowedGapMs = (settings.pollIntervalMinutes + 5) * 60_000L
+            val maxAllowedGapMs = (settings.activePollIntervalMinutes + 5) * 60_000L
             if (System.currentTimeMillis() - lastSync > maxAllowedGapMs) {
                 Log.w(TAG, "Watchdog wykrył przestój synchronizacji. Wznawianie usługi...")
                 Diagnostics.record(applicationContext, "WATCHDOG_ACTION", "action=arm_recovery lastSuccessfulSync=$lastSync gapMs=${System.currentTimeMillis() - lastSync} allowedGapMs=$maxAllowedGapMs")

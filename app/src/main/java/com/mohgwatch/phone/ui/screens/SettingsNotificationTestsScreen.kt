@@ -118,6 +118,8 @@ fun SettingsNotificationTestsScreen(section: NotificationTestSection, onBack: ()
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("Alerty dźwiękowe telefonu (Dzień / Noc)", style = MaterialTheme.typography.titleMedium)
+                    Text("Każdy test gra z ustawionym powtarzaniem tego dźwięku (Powiadomienia → Dźwięki telefonu). Przerwiesz go przyciskiem „Przerwij wszystkie alerty” lub „Pomiń”.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(modifier = Modifier.height(12.dp))
 
                     Row(modifier = Modifier.fillMaxWidth()) {

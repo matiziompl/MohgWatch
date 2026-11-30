@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
+    <!-- Exclude-only rules: databases/mohgwatch_history.db (glucose history, injections) stays in the backup. -->
     <cloud-backup>
         <exclude domain="file" path="datastore/mohgwatch_credentials.preferences_pb" />
         <exclude domain="sharedpref" path="mohgwatch_night_readiness.xml" />
+        <exclude domain="sharedpref" path="mohgwatch_xdrip_status.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="datastore/mohgwatch_credentials.preferences_pb" />
         <exclude domain="sharedpref" path="mohgwatch_night_readiness.xml" />
+        <exclude domain="sharedpref" path="mohgwatch_xdrip_status.xml" />
     </device-transfer>
 </data-extraction-rules>

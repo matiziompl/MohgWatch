@@ -112,10 +112,48 @@ data class UserSettings(
     val trendStablePattern: TrendVibrationPattern = TrendVibrationPattern.STRONG,
     val staleDataMinutes: Int = 10,
     /** Length of the Status-screen snooze for low/high alarms; 0 hides the button. */
-    val alertSnoozeMinutes: Int = 15
+    val alertSnoozeMinutes: Int = 15,
+    val dataSource: DataSource = DataSource.LIBRE_LINK_UP,
+    /** xDrip+ gets a G7 reading every 5 min, so one missed reading must not raise the missing-data alarm. */
+    val xdripStaleDataMinutes: Int = 15,
+    val showSourceOnStatus: Boolean = true,
+    val showSourceInNotification: Boolean = true,
+    val lowSoundRepeatMode: String = SoundRepeat.COUNT,
+    val lowSoundRepeatCount: Int = 1,
+    val lowSoundRepeatSeconds: Int = 60,
+    val highSoundRepeatMode: String = SoundRepeat.COUNT,
+    val highSoundRepeatCount: Int = 1,
+    val highSoundRepeatSeconds: Int = 60,
+    val disconnectSoundRepeatMode: String = SoundRepeat.COUNT,
+    val disconnectSoundRepeatCount: Int = 1,
+    val disconnectSoundRepeatSeconds: Int = 60,
+    /** Third theme colour for secondary/tertiary roles; by default derived from the background. */
+    val accentTheme: AppTheme = AppTheme.MATCH_BACKGROUND,
+    val historyTabEnabled: Boolean = true,
+    /** Local glucose history (Room) retention; injections are never pruned automatically. */
+    val historyRetentionDays: Int = 365,
+    /** Rounding step of the carbs-based bolus hint, in insulin units. */
+    val bolusSuggestionStep: Float = 0.5f,
+    val notificationShowDelta: Boolean = true,
+    val notificationChartEnabled: Boolean = false,
+    val notificationChartHours: Int = 3,
+    /** Small chart also in the collapsed notification; Android cannot be forced to keep it expanded. */
+    val notificationChartAlwaysVisible: Boolean = false
 ) {
-    val staleAfterMillis: Long get() = staleDataMinutes.coerceIn(1, 60) * 60_000L
-    
+    val activeStaleDataMinutes: Int
+        get() = (if (dataSource == DataSource.XDRIP) xdripStaleDataMinutes else staleDataMinutes).coerceIn(1, 60)
+    val staleAfterMillis: Long get() = activeStaleDataMinutes * 60_000L
+    /** xDrip+ pushes readings; its cycle only checks freshness and history, so it has a fixed cadence. */
+    val activePollIntervalMinutes: Int
+        get() = if (dataSource == DataSource.XDRIP) XDRIP_CHECK_MINUTES else pollIntervalMinutes.coerceIn(1, 5)
+
+    companion object {
+        const val XDRIP_CHECK_MINUTES = 2
+        val HISTORY_RETENTION_DAYS = listOf(90, 365, 730)
+        val BOLUS_SUGGESTION_STEPS = listOf(0.1f, 0.5f, 1f)
+        val NOTIFICATION_CHART_HOURS = listOf(1, 3, 6)
+    }
+
 
     fun isNightTime(currentMinutes: Int? = null): Boolean {
         if (!nightModeEnabled) return false

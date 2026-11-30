@@ -41,14 +41,15 @@ class GlucoseRepository(context: Context) {
         insertReadings(listOf(reading))
     }
 
-    /** Zapisz listę odczytów (historia) */
-    suspend fun insertReadings(readings: List<GlucoseReading>) {
+    /** Zapisz listę odczytów (historia); [replaceAll] usuwa dane poprzedniego źródła lub konta. */
+    suspend fun insertReadings(readings: List<GlucoseReading>, replaceAll: Boolean = false) {
         val now = System.currentTimeMillis()
         val since = now - TWENTY_FOUR_HOURS_MS
         val retained = readings.filter { it.timestamp in since..now }
             .distinctBy { it.timestamp }
             .map { GlucoseReadingEntity.fromGlucoseReading(it) }
         database.withTransaction {
+            if (replaceAll) dao.deleteAll()
             dao.insertAll(retained)
             dao.deleteOlderThan(since)
         }

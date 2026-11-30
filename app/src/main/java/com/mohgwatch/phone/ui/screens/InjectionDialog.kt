@@ -1,0 +1,332 @@
+package com.mohgwatch.phone.ui.screens
+
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.mohgwatch.phone.data.history.BolusSuggestion
+import com.mohgwatch.phone.data.history.FieldError
+import com.mohgwatch.phone.data.history.HistoryCsv
+import com.mohgwatch.phone.data.history.Injection
+import com.mohgwatch.phone.data.history.InjectionDraft
+import com.mohgwatch.phone.data.history.InjectionField
+import com.mohgwatch.phone.data.history.InjectionForm
+import com.mohgwatch.phone.data.history.InjectionType
+import com.mohgwatch.phone.data.history.MealType
+import com.mohgwatch.phone.util.tr
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+
+private val zone = HistoryCsv.POLAND
+private val fullDateTime = DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm")
+
+/** Material date pickers work on UTC midnights. */
+internal fun pickerMillis(date: LocalDate): Long = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+internal fun pickerDate(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+
+@OptIn(ExperimentalMaterial3Api::class)
+internal fun pastDates(today: LocalDate) = object : SelectableDates {
+    override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= pickerMillis(today)
+    override fun isSelectableYear(year: Int) = year <= today.year
+}
+
+private enum class Picker { DATE, TIME }
+
+/** Per-meal multipliers from Settings → Doses ("Dzisiejsze dawki"); the snack has none. */
+internal fun com.mohgwatch.core.model.UserSettings.mealMultipliers(): Map<MealType, String> = mapOf(
+    MealType.BREAKFAST to DoseInputFormatter.editingText(doseBreakfast),
+    MealType.LUNCH to DoseInputFormatter.editingText(doseLunch),
+    MealType.DINNER to DoseInputFormatter.editingText(doseDinner)
+).filterValues { it.isNotBlank() }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun InjectionDialog(
+    initial: InjectionDraft,
+    step: Float,
+    mealMultipliers: Map<MealType, String>,
+    onDismiss: () -> Unit,
+    onSave: (Injection) -> Unit
+) {
+    var draft by remember { mutableStateOf(initial) }
+    var errors by remember { mutableStateOf(emptyMap<InjectionField, FieldError>()) }
+    var picker by remember { mutableStateOf<Picker?>(null) }
+    val hint = InjectionForm.suggestion(draft, step)
+
+    fun update(field: InjectionField, change: (InjectionDraft) -> InjectionDraft) {
+        draft = change(draft)
+        errors = errors - field
+    }
+
+    com.mohgwatch.phone.ui.components.FullScreenDialog(onDismiss) {
+        Column(Modifier.fillMaxSize().imePadding()) {
+            Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, tr("Zamknij", "Close")) }
+                Text(
+                    if (initial.id == 0L) tr("Nowe wstrzyknięcie", "New injection") else tr("Edytuj wstrzyknięcie", "Edit injection"),
+                    style = MaterialTheme.typography.titleLarge
+                )
+            }
+            TabRow(selectedTabIndex = draft.type.ordinal) {
+                InjectionType.entries.forEach { type ->
+                    Tab(
+                        selected = draft.type == type,
+                        onClick = { draft = draft.copy(type = type); errors = emptyMap() },
+                        text = { Text(typeLabel(type).uppercase()) }
+                    )
+                }
+            }
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                InjectionForm.fields(draft.type).forEach { field ->
+                    when (field) {
+                        InjectionField.TIME -> DateTimeField(draft.timestamp, errors[field]) { picker = Picker.DATE }
+                        InjectionField.MEAL -> MealField(draft.meal) { meal ->
+                            update(field) { InjectionForm.withMeal(it, meal, mealMultipliers) }
+                            errors = errors - InjectionField.MULTIPLIER
+                        }
+                        InjectionField.CARBS -> NumberField(draft.carbs, tr("Węglowodany", "Carbohydrates"), "g", errors[field], field) {
+                            text -> update(field) { it.copy(carbs = text) }
+                        }
+                        InjectionField.INSULIN -> InsulinField(draft.insulin, hint, step, errors[field],
+                            onAccept = { suggestion -> update(field) { InjectionForm.accept(it, suggestion) } },
+                            onChange = { text -> update(field) { it.copy(insulin = text) } })
+                        InjectionField.MULTIPLIER -> NumberField(draft.multiplier, tr("Aktualny mnożnik", "Current multiplier"), null, errors[field], field) {
+                            text -> update(field) { it.copy(multiplier = text) }
+                        }
+                        InjectionField.NOTE -> OutlinedTextField(
+                            value = draft.note,
+                            onValueChange = { text -> update(field) { it.copy(note = text) } },
+                            label = { Text(tr("Notatka", "Note")) },
+                            isError = errors[field] != null,
+                            supportingText = errors[field]?.let { { Text(errorText(field, it)) } },
+                            minLines = 3,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                TextButton(onClick = onDismiss) { Text(tr("Anuluj", "Cancel")) }
+                Button(onClick = {
+                    val result = InjectionForm.validate(draft, System.currentTimeMillis())
+                    errors = result.errors
+                    result.injection?.let(onSave)
+                }) { Text(tr("Zapisz", "Save")) }
+            }
+        }
+    }
+
+    when (picker) {
+        Picker.DATE -> {
+            val today = LocalDate.now(zone)
+            val local = Instant.ofEpochMilli(draft.timestamp).atZone(zone)
+            val state = rememberDatePickerState(initialSelectedDateMillis = pickerMillis(local.toLocalDate()),
+                selectableDates = pastDates(today))
+            DatePickerDialog(
+                onDismissRequest = { picker = null },
+                confirmButton = {
+                    TextButton(onClick = {
+                        state.selectedDateMillis?.let { millis ->
+                            val date = pickerDate(millis)
+                            update(InjectionField.TIME) {
+                                it.copy(timestamp = ZonedDateTime.of(date, local.toLocalTime(), zone).toInstant().toEpochMilli())
+                            }
+                        }
+                        picker = Picker.TIME
+                    }) { Text(tr("Dalej", "Next")) }
+                },
+                dismissButton = { TextButton(onClick = { picker = null }) { Text(tr("Anuluj", "Cancel")) } }
+            ) { DatePicker(state) }
+        }
+        Picker.TIME -> {
+            val local = Instant.ofEpochMilli(draft.timestamp).atZone(zone)
+            TimePickDialog(local.hour, local.minute, onDismiss = { picker = null }) { hour, minute ->
+                picker = null
+                update(InjectionField.TIME) {
+                    it.copy(timestamp = local.withHour(hour).withMinute(minute).withSecond(0).withNano(0).toInstant().toEpochMilli())
+                }
+            }
+        }
+        null -> Unit
+    }
+}
+
+@Composable
+private fun DateTimeField(timestamp: Long, error: FieldError?, onPick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    LaunchedEffect(interaction) {
+        interaction.interactions.collect { if (it is PressInteraction.Release) onPick() }
+    }
+    OutlinedTextField(
+        value = Instant.ofEpochMilli(timestamp).atZone(zone).format(fullDateTime),
+        onValueChange = {},
+        readOnly = true,
+        label = { Text(tr("Data i godzina", "Date and time")) },
+        trailingIcon = { IconButton(onClick = onPick) { Icon(Icons.Filled.Event, tr("Wybierz datę", "Pick date")) } },
+        isError = error != null,
+        supportingText = error?.let { { Text(errorText(InjectionField.TIME, it)) } },
+        interactionSource = interaction,
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MealField(meal: MealType?, onSelect: (MealType?) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val none = tr("Brak", "None")
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(
+            value = meal?.let { mealLabel(it) } ?: none,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(tr("Typ posiłku", "Meal")) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            (listOf<MealType?>(null) + MealType.entries).forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option?.let { mealLabel(it) } ?: none) },
+                    onClick = { onSelect(option); expanded = false }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NumberField(
+    value: String,
+    label: String,
+    suffix: String?,
+    error: FieldError?,
+    field: InjectionField,
+    onChange: (String) -> Unit
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label) },
+        suffix = suffix?.let { { Text(it) } },
+        isError = error != null,
+        supportingText = error?.let { { Text(errorText(field, it)) } },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+/**
+ * The hint is only a grey placeholder (in the resting label too, since Material shows placeholders only when
+ * focused); it becomes a value only through "Use".
+ */
+@Composable
+private fun InsulinField(
+    value: String,
+    hint: BolusSuggestion?,
+    step: Float,
+    error: FieldError?,
+    onAccept: (BolusSuggestion) -> Unit,
+    onChange: (String) -> Unit
+) {
+    val unit = tr("j", "u")
+    // The hint is offered only while the field is empty.
+    val offered = hint?.takeIf { value.isBlank() }
+    val showHint = offered != null
+    val hintValue = hint?.let { HistoryCsv.decimal(it.units, 2) }
+    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onChange,
+            label = { Text(if (showHint) tr("Insulina (podpowiedź $hintValue $unit)", "Insulin (hint $hintValue $unit)") else tr("Insulina", "Insulin")) },
+            placeholder = if (showHint) { { Text(hintValue.orEmpty()) } } else null,
+            suffix = { Text(unit) },
+            isError = error != null,
+            supportingText = when {
+                error != null -> { { Text(errorText(InjectionField.INSULIN, error)) } }
+                hint != null -> { { Text(hintExplanation(hint, step, unit)) } }
+                else -> null
+            },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            singleLine = true,
+            modifier = Modifier.weight(1f)
+        )
+        if (offered != null) {
+            FilledTonalButton(onClick = { onAccept(offered) }, modifier = Modifier.padding(top = 8.dp)) {
+                Text(tr("Użyj", "Use"))
+            }
+        }
+    }
+}
+
+@Composable
+private fun hintExplanation(hint: BolusSuggestion, step: Float, unit: String): String {
+    val base = "${HistoryCsv.decimal(hint.exchanges, 2)} ${tr("WW", "CU")} × ${HistoryCsv.decimal(hint.multiplier, 2)} = " +
+        "${HistoryCsv.decimal(hint.exact, 2)} $unit"
+    val rounded = if (hint.units != hint.exact) {
+        " → ${HistoryCsv.decimal(hint.units, 2)} $unit (${tr("krok", "step")} ${HistoryCsv.decimal(step, 1)} $unit)"
+    } else ""
+    return base + rounded + tr(". Bez korekty i aktywnej insuliny.", ". No correction or active insulin.")
+}
+
+@Composable
+private fun errorText(field: InjectionField, error: FieldError): String = when (error) {
+    FieldError.REQUIRED -> tr("Podaj liczbę jednostek.", "Enter the number of units.")
+    FieldError.INVALID_NUMBER -> tr("Wpisz liczbę, np. 6,5 (najwyżej 2 miejsca po przecinku).", "Enter a number, e.g. 6.5 (at most 2 decimals).")
+    FieldError.OUT_OF_RANGE -> when (field) {
+        InjectionField.CARBS -> tr("Dozwolone 0–500 g.", "Allowed 0–500 g.")
+        InjectionField.MULTIPLIER -> tr("Dozwolone 0,1–10.", "Allowed 0.1–10.")
+        else -> tr("Dozwolone 0,05–100 j.", "Allowed 0.05–100 u.")
+    }
+    FieldError.IN_FUTURE -> tr("Data i godzina nie mogą być w przyszłości.", "Date and time cannot be in the future.")
+    FieldError.TOO_LONG -> tr("Notatka może mieć najwyżej ${InjectionForm.MAX_NOTE_LENGTH} znaków.",
+        "The note can have at most ${InjectionForm.MAX_NOTE_LENGTH} characters.")
+}
+
+/** 24-hour dial like the alarm clock, with a keyboard toggle. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimePickDialog(hour: Int, minute: Int, onDismiss: () -> Unit, onConfirm: (Int, Int) -> Unit) {
+    val state = rememberTimePickerState(initialHour = hour, initialMinute = minute, is24Hour = true)
+    var keyboard by remember { mutableStateOf(false) }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp, modifier = Modifier.padding(16.dp).width(328.dp)) {
+            Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(tr("Określ czas", "Set time"), style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.align(Alignment.Start).padding(bottom = 20.dp))
+                if (keyboard) TimeInput(state) else TimePicker(state)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { keyboard = !keyboard }) {
+                        Icon(if (keyboard) Icons.Filled.Schedule else Icons.Filled.Keyboard,
+                            tr("Przełącz sposób wpisywania", "Switch input mode"))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = onDismiss) { Text(tr("Anuluj", "Cancel")) }
+                    TextButton(onClick = { onConfirm(state.hour, state.minute) }) { Text("OK") }
+                }
+            }
+        }
+    }
+}

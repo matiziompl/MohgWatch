@@ -25,6 +25,8 @@ import com.mohgwatch.core.model.WidgetBgColor
 import com.mohgwatch.phone.data.SettingsStore
 import com.mohgwatch.phone.service.DataLayerSender
 import com.mohgwatch.phone.ui.components.SettingsPage
+import com.mohgwatch.phone.ui.theme.resolveAccentTheme
+import com.mohgwatch.phone.ui.theme.themeSwatch
 import com.mohgwatch.phone.util.tr
 import com.mohgwatch.phone.widget.WidgetUpdateHelper
 import kotlinx.coroutines.launch
@@ -95,6 +97,25 @@ fun SettingsThemeScreen(
                         }
                     }
                 }
+                com.mohgwatch.phone.ui.components.SettingsCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(tr("Zakładka Główna", "Home tab"), style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                tr("Odczyt, wykres i dziennik wstrzyknięć; otwiera się po uruchomieniu aplikacji. Po wyłączeniu startuje Status, a dane zostają zapisane.",
+                                    "Reading, chart and injection log; opens when the app starts. When off, the app starts on Status and the data is kept."),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = settings.historyTabEnabled,
+                            onCheckedChange = { enabled ->
+                                scope.launch { settingsStore.saveSettings(settingsStore.getSettings().copy(historyTabEnabled = enabled)) }
+                            }
+                        )
+                    }
+                }
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     shape = RoundedCornerShape(16.dp),
@@ -142,6 +163,33 @@ fun SettingsThemeScreen(
                                     val newSettings = settings.copy(appTheme = theme)
                                     settingsStore.saveSettings(newSettings)
                                 }
+                            }
+                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(tr("Kolor akcentu", "Accent colour"), style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            tr("Przyciski tonalne (np. wyciszanie na ekranie Status), zaznaczone filtry i wskaźnik dolnego paska. „Uzależnij od koloru tła” bierze barwę kolorowego tła, a przy neutralnym tle barwę koloru wiodącego.",
+                                "Tonal buttons (e.g. snooze on the Status screen), selected filters and the bottom bar indicator. “Match background” takes the hue of a coloured background, or the primary colour on a neutral one."),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        val accentOptions = AppTheme.entries.filter { it != AppTheme.MATCH_GLUCOSE }.map { theme ->
+                            ColorOption(
+                                id = theme.name,
+                                label = theme.label,
+                                color = themeSwatch(resolveAccentTheme(theme, settings.appTheme, settings.logBackgroundColor), isDark)
+                                    ?: resolveAppThemeColor(AppTheme.DEFAULT, settings, isDark)
+                            )
+                        }
+                        ColorSelector(
+                            options = accentOptions,
+                            selectedId = settings.accentTheme.name,
+                            mode = settings.colorPickerStyle,
+                            onSelect = { selectedName ->
+                                val theme = runCatching { AppTheme.valueOf(selectedName) }.getOrDefault(AppTheme.MATCH_BACKGROUND)
+                                scope.launch { settingsStore.saveSettings(settings.copy(accentTheme = theme)) }
                             }
                         )
 
@@ -232,6 +280,13 @@ fun SettingsThemeScreen(
                                 "Hides the 'Glucose Status' title so everything fits on screen without scrolling"),
                             checked = settings.hideStatusHeader
                         ) { checked -> scope.launch { settingsStore.saveSettings(settings.copy(hideStatusHeader = checked)) } }
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+                        StatusToggle(
+                            title = tr("Pokazuj źródło danych", "Show data source"),
+                            description = tr("Nazwa źródła (LibreLinkUp lub xDrip+) nad ostatnim odczytem. Komunikaty o braku danych zawsze ją podają.",
+                                "Source name (LibreLinkUp or xDrip+) above the last reading. Missing-data messages always include it."),
+                            checked = settings.showSourceOnStatus
+                        ) { checked -> scope.launch { settingsStore.saveSettings(settings.copy(showSourceOnStatus = checked)) } }
                         HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
                         StatusToggle(
                             title = tr("Ukryj przycisk „Przerwij wszystkie alerty”", "Hide “Stop all alerts” button"),
@@ -464,22 +519,9 @@ fun ColorSelector(
     }
 }
 
-fun resolveAppThemeColor(theme: AppTheme, settings: UserSettings, isDark: Boolean): Color = when (theme) {
-    AppTheme.DEFAULT, AppTheme.TEAL -> if (isDark) Color(0xFF2DD4BF) else Color(0xFF0F766E)
-    AppTheme.BLUE -> if (isDark) Color(0xFF60A5FA) else Color(0xFF2563EB)
-    AppTheme.RED -> if (isDark) Color(0xFFF87171) else Color(0xFFDC2626)
-    AppTheme.GREEN -> if (isDark) Color(0xFF4ADE80) else Color(0xFF16A34A)
-    AppTheme.PURPLE -> if (isDark) Color(0xFFC084FC) else Color(0xFF9333EA)
-    AppTheme.ORANGE -> if (isDark) Color(0xFFFB923C) else Color(0xFFEA580C)
-    AppTheme.PINK -> if (isDark) Color(0xFFF472B6) else Color(0xFFDB2777)
-    AppTheme.AMBER -> if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
-    AppTheme.CYAN -> if (isDark) Color(0xFF22D3EE) else Color(0xFF0891B2)
-    AppTheme.MONOCHROME -> if (isDark) Color(0xFFA3A3A3) else Color(0xFF404040)
-    AppTheme.GRAY -> if (isDark) Color(0xFF9CA3AF) else Color(0xFF4B5563)
-    AppTheme.LIGHT_GRAY -> if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)
-    AppTheme.BLACK -> if (isDark) Color(0xFFE5E7EB) else Color(0xFF000000)
-    AppTheme.MATCH_BACKGROUND -> resolveLogBgColor(settings.logBackgroundColor)
+fun resolveAppThemeColor(theme: AppTheme, settings: UserSettings, isDark: Boolean): Color = themeSwatch(theme, isDark) ?: when (theme) {
     AppTheme.MATCH_GLUCOSE -> resolveGlucoseColor(settings.widgetGlucoseColor, settings, isDark)
+    else -> resolveLogBgColor(settings.logBackgroundColor)
 }
 
 fun resolveLogBgColor(bg: LogBgColor): Color = when (bg) {

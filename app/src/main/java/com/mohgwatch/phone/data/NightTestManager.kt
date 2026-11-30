@@ -273,7 +273,9 @@ class NightTestManager internal constructor(
 
 internal fun nightTestConfiguration(settings: UserSettings, batteryExempt: Boolean?, backgroundDataStatus: String?): NightTestConfiguration {
     val fingerprint = "sync=${settings.isSyncEnabled}; intervalMinutes=${settings.pollIntervalMinutes}; " +
-        "persistentWakeLock=${settings.persistentWakeLockEnabled}; staleMinutes=${settings.staleDataMinutes}"
+        "persistentWakeLock=${settings.persistentWakeLockEnabled}; staleMinutes=${settings.staleDataMinutes}" +
+        // Unchanged for LibreLinkUp so existing night measurements keep their fingerprint.
+        if (settings.dataSource == com.mohgwatch.core.model.DataSource.XDRIP) "; source=XDRIP; xdripStaleMinutes=${settings.xdripStaleDataMinutes}" else ""
     return NightTestConfiguration(settings.isSyncEnabled, fingerprint, batteryExempt, backgroundDataStatus)
 }
 

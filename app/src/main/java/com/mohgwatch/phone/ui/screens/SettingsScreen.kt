@@ -14,6 +14,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
@@ -36,12 +40,13 @@ fun SettingsScreen(onNavigate: (Screen) -> Unit) {
         MenuGroup(tr("Wygląd", "Appearance"), listOf(
             MenuDestination(Screen.SettingsTheme, tr("Telefon", "Phone"), tr("Język, motyw i kolory", "Language, theme and colors"), Icons.Filled.Palette),
             MenuDestination(Screen.SettingsWidgets, tr("Widżety", "Widgets"), tr("Kolory widżetów i wartości glukozy", "Widget and glucose colors"), Icons.Filled.Widgets),
-            MenuDestination(Screen.SettingsStatus, tr("Status", "Status"), tr("Nagłówek i przyciski ekranu Status", "Status screen header and buttons"), Icons.Filled.Dashboard))),
+            MenuDestination(Screen.SettingsStatus, tr("Status", "Status"), tr("Nagłówek i przyciski ekranu Status", "Status screen header and buttons"), Icons.Filled.Dashboard),
+            MenuDestination(Screen.SettingsOngoingNotification, tr("Stałe powiadomienie", "Ongoing notification"), tr("Odczyt w tytule, delta, zegarek i wykres", "Reading as title, delta, watch and chart"), Icons.Filled.NotificationsActive))),
         MenuGroup(tr("Konto", "Account"), listOf(
-            MenuDestination(Screen.SettingsAccount, tr("Profil", "Profile"), tr("Konto LibreLinkUp, eksport i import ustawień", "LibreLinkUp account, settings export and import"), Icons.Filled.Person))),
+            MenuDestination(Screen.SettingsAccount, tr("Profil", "Profile"), tr("Źródło danych, konto, eksport i import ustawień", "Data source, account, settings export and import"), Icons.Filled.Person))),
         MenuGroup(tr("Diagnostyka", "Diagnostics"), listOf(
             MenuDestination(Screen.Diagnostics, tr("Diagnostyka i testy", "Diagnostics and tests"), tr("Pomiar nocny, logi, testy i symulacje", "Night measurement, logs, tests and simulations"), Icons.Filled.Science)))
-    ), onNavigate, footer = "${tr("Wersja", "Version")} v${BuildConfig.VERSION_NAME}")
+    ), onNavigate, footer = "${tr("Wersja", "Version")} v${BuildConfig.VERSION_NAME}", sourceCodeUrl = SOURCE_CODE_URL)
 }
 
 @Composable
@@ -69,13 +74,16 @@ fun DiagnosticsMenuScreen(onBack: () -> Unit, onNavigate: (Screen) -> Unit) {
     ), onNavigate, onBack, top = { NightTestCard() })
 }
 
+private const val SOURCE_CODE_URL = "https://github.com/matiziompl/MohgWatch"
+
 private data class MenuGroup(val title: String?, val destinations: List<MenuDestination>)
 private data class MenuDestination(val screen: Screen, val title: String, val description: String, val icon: ImageVector)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsMenu(title: String, groups: List<MenuGroup>, onNavigate: (Screen) -> Unit, onBack: (() -> Unit)? = null,
-                         footer: String? = null, top: (@Composable () -> Unit)? = null) {
+                         footer: String? = null, top: (@Composable () -> Unit)? = null, sourceCodeUrl: String? = null) {
+    val context = LocalContext.current
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text(title) },
@@ -132,6 +140,18 @@ private fun SettingsMenu(title: String, groups: List<MenuGroup>, onNavigate: (Sc
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
                     )
+                    if (sourceCodeUrl != null) {
+                        TextButton(
+                            onClick = {
+                                try {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(sourceCodeUrl)))
+                                } catch (_: ActivityNotFoundException) {
+                                    // No browser installed; nothing else to open.
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(tr("Kod źródłowy na GitHubie", "Source code on GitHub")) }
+                    }
                 }
             }
         }

@@ -5,6 +5,8 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import com.mohgwatch.core.model.AppTheme
+import com.mohgwatch.core.model.DataSource
+import com.mohgwatch.core.model.SoundRepeat
 import com.mohgwatch.core.model.GlucoseUnit
 import com.mohgwatch.core.model.ThemeMode
 import com.mohgwatch.core.model.UserSettings
@@ -71,7 +73,35 @@ class SettingsStore(private val context: Context) {
         val DOSE_NIGHT = stringPreferencesKey("dose_night")
         val WATCH_NOTIFY_OUT_OF_RANGE = booleanPreferencesKey("watch_notify_out_of_range")
         val NIGHT_PHONE_NOTIFICATIONS_ENABLED = booleanPreferencesKey("night_phone_notifications_enabled")
+        val DATA_SOURCE = stringPreferencesKey("data_source")
+        val XDRIP_STALE_DATA_MINUTES = intPreferencesKey("xdrip_stale_data_minutes")
+        val SHOW_SOURCE_ON_STATUS = booleanPreferencesKey("show_source_on_status")
+        val SHOW_SOURCE_IN_NOTIFICATION = booleanPreferencesKey("show_source_in_notification")
+        val LOW_SOUND_REPEAT_MODE = stringPreferencesKey("low_sound_repeat_mode")
+        val LOW_SOUND_REPEAT_COUNT = intPreferencesKey("low_sound_repeat_count")
+        val LOW_SOUND_REPEAT_SECONDS = intPreferencesKey("low_sound_repeat_seconds")
+        val HIGH_SOUND_REPEAT_MODE = stringPreferencesKey("high_sound_repeat_mode")
+        val HIGH_SOUND_REPEAT_COUNT = intPreferencesKey("high_sound_repeat_count")
+        val HIGH_SOUND_REPEAT_SECONDS = intPreferencesKey("high_sound_repeat_seconds")
+        val DISCONNECT_SOUND_REPEAT_MODE = stringPreferencesKey("disconnect_sound_repeat_mode")
+        val DISCONNECT_SOUND_REPEAT_COUNT = intPreferencesKey("disconnect_sound_repeat_count")
+        val DISCONNECT_SOUND_REPEAT_SECONDS = intPreferencesKey("disconnect_sound_repeat_seconds")
+        val ACCENT_THEME = stringPreferencesKey("accent_theme")
+        val HISTORY_TAB_ENABLED = booleanPreferencesKey("history_tab_enabled")
+        val HISTORY_RETENTION_DAYS = intPreferencesKey("history_retention_days")
+        val BOLUS_SUGGESTION_STEP = floatPreferencesKey("bolus_suggestion_step")
+        val NOTIFICATION_SHOW_DELTA = booleanPreferencesKey("notification_show_delta")
+        val NOTIFICATION_CHART_ENABLED = booleanPreferencesKey("notification_chart_enabled")
+        val NOTIFICATION_CHART_HOURS = intPreferencesKey("notification_chart_hours")
+        val NOTIFICATION_CHART_ALWAYS_VISIBLE = booleanPreferencesKey("notification_chart_always_visible")
     }
+
+    private fun <T> allowed(value: T?, options: List<T>, default: T): T = value?.takeIf { it in options } ?: default
+
+    private fun repeatMode(value: String?): String =
+        if (value == SoundRepeat.DURATION) SoundRepeat.DURATION else SoundRepeat.COUNT
+    private fun repeatCount(value: Int?): Int = (value ?: 1).coerceIn(SoundRepeat.MIN_COUNT, SoundRepeat.MAX_COUNT)
+    private fun repeatSeconds(value: Int?): Int = (value ?: 60).coerceIn(SoundRepeat.MIN_SECONDS, SoundRepeat.MAX_SECONDS)
 
     val settingsFlow: Flow<UserSettings> = context.settingsDataStore.data.map { prefs ->
         UserSettings(
@@ -134,7 +164,29 @@ class SettingsStore(private val context: Context) {
             doseDinner = prefs[Keys.DOSE_DINNER] ?: "",
             doseNight = prefs[Keys.DOSE_NIGHT] ?: "",
             watchNotifyOutOfRange = prefs[Keys.WATCH_NOTIFY_OUT_OF_RANGE] ?: false,
-            nightPhoneNotificationsEnabled = prefs[Keys.NIGHT_PHONE_NOTIFICATIONS_ENABLED] ?: false
+            nightPhoneNotificationsEnabled = prefs[Keys.NIGHT_PHONE_NOTIFICATIONS_ENABLED] ?: false,
+            // A missing key is an existing LibreLinkUp installation.
+            dataSource = prefs[Keys.DATA_SOURCE]?.let { runCatching { DataSource.valueOf(it) }.getOrNull() } ?: DataSource.LIBRE_LINK_UP,
+            xdripStaleDataMinutes = (prefs[Keys.XDRIP_STALE_DATA_MINUTES] ?: 15).coerceIn(1, 60),
+            showSourceOnStatus = prefs[Keys.SHOW_SOURCE_ON_STATUS] ?: true,
+            showSourceInNotification = prefs[Keys.SHOW_SOURCE_IN_NOTIFICATION] ?: true,
+            lowSoundRepeatMode = repeatMode(prefs[Keys.LOW_SOUND_REPEAT_MODE]),
+            lowSoundRepeatCount = repeatCount(prefs[Keys.LOW_SOUND_REPEAT_COUNT]),
+            lowSoundRepeatSeconds = repeatSeconds(prefs[Keys.LOW_SOUND_REPEAT_SECONDS]),
+            highSoundRepeatMode = repeatMode(prefs[Keys.HIGH_SOUND_REPEAT_MODE]),
+            highSoundRepeatCount = repeatCount(prefs[Keys.HIGH_SOUND_REPEAT_COUNT]),
+            highSoundRepeatSeconds = repeatSeconds(prefs[Keys.HIGH_SOUND_REPEAT_SECONDS]),
+            disconnectSoundRepeatMode = repeatMode(prefs[Keys.DISCONNECT_SOUND_REPEAT_MODE]),
+            disconnectSoundRepeatCount = repeatCount(prefs[Keys.DISCONNECT_SOUND_REPEAT_COUNT]),
+            disconnectSoundRepeatSeconds = repeatSeconds(prefs[Keys.DISCONNECT_SOUND_REPEAT_SECONDS]),
+            accentTheme = prefs[Keys.ACCENT_THEME]?.let { runCatching { AppTheme.valueOf(it) }.getOrNull() } ?: AppTheme.MATCH_BACKGROUND,
+            historyTabEnabled = prefs[Keys.HISTORY_TAB_ENABLED] ?: true,
+            historyRetentionDays = allowed(prefs[Keys.HISTORY_RETENTION_DAYS], UserSettings.HISTORY_RETENTION_DAYS, 365),
+            bolusSuggestionStep = allowed(prefs[Keys.BOLUS_SUGGESTION_STEP], UserSettings.BOLUS_SUGGESTION_STEPS, 0.5f),
+            notificationShowDelta = prefs[Keys.NOTIFICATION_SHOW_DELTA] ?: true,
+            notificationChartEnabled = prefs[Keys.NOTIFICATION_CHART_ENABLED] ?: false,
+            notificationChartHours = allowed(prefs[Keys.NOTIFICATION_CHART_HOURS], UserSettings.NOTIFICATION_CHART_HOURS, 3),
+            notificationChartAlwaysVisible = prefs[Keys.NOTIFICATION_CHART_ALWAYS_VISIBLE] ?: false
         )
     }
 
@@ -196,6 +248,27 @@ class SettingsStore(private val context: Context) {
             prefs[Keys.DOSE_NIGHT] = settings.doseNight
             prefs[Keys.WATCH_NOTIFY_OUT_OF_RANGE] = settings.watchNotifyOutOfRange
             prefs[Keys.NIGHT_PHONE_NOTIFICATIONS_ENABLED] = settings.nightPhoneNotificationsEnabled
+            prefs[Keys.DATA_SOURCE] = settings.dataSource.name
+            prefs[Keys.XDRIP_STALE_DATA_MINUTES] = settings.xdripStaleDataMinutes.coerceIn(1, 60)
+            prefs[Keys.SHOW_SOURCE_ON_STATUS] = settings.showSourceOnStatus
+            prefs[Keys.SHOW_SOURCE_IN_NOTIFICATION] = settings.showSourceInNotification
+            prefs[Keys.LOW_SOUND_REPEAT_MODE] = repeatMode(settings.lowSoundRepeatMode)
+            prefs[Keys.LOW_SOUND_REPEAT_COUNT] = repeatCount(settings.lowSoundRepeatCount)
+            prefs[Keys.LOW_SOUND_REPEAT_SECONDS] = repeatSeconds(settings.lowSoundRepeatSeconds)
+            prefs[Keys.HIGH_SOUND_REPEAT_MODE] = repeatMode(settings.highSoundRepeatMode)
+            prefs[Keys.HIGH_SOUND_REPEAT_COUNT] = repeatCount(settings.highSoundRepeatCount)
+            prefs[Keys.HIGH_SOUND_REPEAT_SECONDS] = repeatSeconds(settings.highSoundRepeatSeconds)
+            prefs[Keys.DISCONNECT_SOUND_REPEAT_MODE] = repeatMode(settings.disconnectSoundRepeatMode)
+            prefs[Keys.DISCONNECT_SOUND_REPEAT_COUNT] = repeatCount(settings.disconnectSoundRepeatCount)
+            prefs[Keys.DISCONNECT_SOUND_REPEAT_SECONDS] = repeatSeconds(settings.disconnectSoundRepeatSeconds)
+            prefs[Keys.ACCENT_THEME] = settings.accentTheme.name
+            prefs[Keys.HISTORY_TAB_ENABLED] = settings.historyTabEnabled
+            prefs[Keys.HISTORY_RETENTION_DAYS] = allowed(settings.historyRetentionDays, UserSettings.HISTORY_RETENTION_DAYS, 365)
+            prefs[Keys.BOLUS_SUGGESTION_STEP] = allowed(settings.bolusSuggestionStep, UserSettings.BOLUS_SUGGESTION_STEPS, 0.5f)
+            prefs[Keys.NOTIFICATION_SHOW_DELTA] = settings.notificationShowDelta
+            prefs[Keys.NOTIFICATION_CHART_ENABLED] = settings.notificationChartEnabled
+            prefs[Keys.NOTIFICATION_CHART_HOURS] = allowed(settings.notificationChartHours, UserSettings.NOTIFICATION_CHART_HOURS, 3)
+            prefs[Keys.NOTIFICATION_CHART_ALWAYS_VISIBLE] = settings.notificationChartAlwaysVisible
         }
     }
 }
