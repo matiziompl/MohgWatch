@@ -11,6 +11,8 @@ object DataLayerPaths {
     const val HAPTIC_ALERT = "/mohgwatch/haptic_alert"
     const val WRIST_STATUS = "/mohgwatch/wrist_status"
     const val REQUEST_WRIST_CHECK = "/mohgwatch/request_wrist_check"
+    /** Watch → phone message: stop the phone alarm sound that is playing now; settings stay unchanged. */
+    const val STOP_PHONE_ALERT_SOUND = "/mohgwatch/stop_phone_alert_sound"
 
     /** Klucze używane w DataMap */
     object Keys {
@@ -49,6 +51,8 @@ object DataLayerPaths {
         const val HISTORY_VALUES = "history_values"
         const val HISTORY_TIMESTAMPS = "history_timestamps"
         const val HISTORY_TRENDS = "history_trends"
+        /** Hash of the phone's source and account; the watch clears its chart when it changes. */
+        const val HISTORY_SOURCE = "history_source"
 
         // Connection
         const val IS_CONNECTED = "is_connected"

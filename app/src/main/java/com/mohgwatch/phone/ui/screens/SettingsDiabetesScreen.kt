@@ -19,6 +19,7 @@ import com.mohgwatch.phone.data.SettingsStore
 import com.mohgwatch.phone.service.DataLayerSender
 import com.mohgwatch.phone.ui.theme.GlucoseHigh
 import com.mohgwatch.phone.ui.theme.GlucoseLow
+import com.mohgwatch.phone.util.tr
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -173,41 +174,6 @@ fun SettingsDiabetesScreen(onBack: () -> Unit, section: DiabetesSettingsSection 
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Miejsca wstrzyknięć", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "Pokaż sugerowane miejsca wkłuć",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = settings.showInjectionSites,
-                            enabled = loadedSettings != null,
-                            onCheckedChange = { 
-                                scope.launch {
-                                    val newSettings = doseSaveMutex.withLock {
-                                        val updated = settingsStore.getSettings().copy(showInjectionSites = it)
-                                        settingsStore.saveSettings(updated)
-                                        updated
-                                    }
-                                    dataLayerSender.sendSettings(newSettings)
-                                }
-                            }
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(20.dp)) {
                     Text("Dzisiejsze dawki", style = MaterialTheme.typography.titleMedium)
                     Text(
                         "Wpisz dzisiejsze dawki insuliny dla poszczególnych posiłków i na noc",
@@ -298,6 +264,71 @@ fun SettingsDiabetesScreen(onBack: () -> Unit, section: DiabetesSettingsSection 
                             suffix = { Text("j") },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            com.mohgwatch.phone.ui.components.SettingsCard {
+                Text(tr("Podpowiedź bolusa", "Bolus hint"), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    tr("Okno wstrzyknięcia proponuje węglowodany / 10 × mnożnik, zaokrąglone do wybranego kroku. Podpowiedź trzeba zaakceptować przyciskiem „Użyj”.",
+                        "The injection form suggests carbs / 10 × multiplier, rounded to the chosen step. The hint must be accepted with “Use”."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    UserSettings.BOLUS_SUGGESTION_STEPS.forEach { step ->
+                        FilterChip(
+                            selected = settings.bolusSuggestionStep == step,
+                            enabled = loadedSettings != null,
+                            onClick = {
+                                scope.launch {
+                                    doseSaveMutex.withLock {
+                                        settingsStore.saveSettings(settingsStore.getSettings().copy(bolusSuggestionStep = step))
+                                    }
+                                }
+                            },
+                            label = { Text("${com.mohgwatch.phone.data.history.HistoryCsv.decimal(step, 1)} j") },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Miejsca wstrzyknięć", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "Pokaż sugerowane miejsca wkłuć",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = settings.showInjectionSites,
+                            enabled = loadedSettings != null,
+                            onCheckedChange = {
+                                scope.launch {
+                                    val newSettings = doseSaveMutex.withLock {
+                                        val updated = settingsStore.getSettings().copy(showInjectionSites = it)
+                                        settingsStore.saveSettings(updated)
+                                        updated
+                                    }
+                                    dataLayerSender.sendSettings(newSettings)
+                                }
+                            }
                         )
                     }
                 }

@@ -118,8 +118,13 @@ class DataLayerListenerService : WearableListenerService() {
 
         Log.d(TAG, "Odebrano historię: ${readings.size} odczytów")
 
+        val source = dataMap.getString(DataLayerPaths.Keys.HISTORY_SOURCE)
         scope.launch {
-            repository.insertReadings(readings)
+            // A different source or account on the phone must not mix into the chart.
+            val prefs = getSharedPreferences("mohgwatch_history_source", MODE_PRIVATE)
+            val previous = prefs.getString("source", null)
+            repository.insertReadings(readings, replaceAll = source != null && previous != null && previous != source)
+            if (source != null && source != previous) prefs.edit().putString("source", source).apply()
             WatchStaleDataMonitor.refresh(this@DataLayerListenerService)
 
             requestTileUpdate()

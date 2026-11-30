@@ -27,6 +27,10 @@ import com.mohgwatch.wear.BuildConfig
 import com.mohgwatch.wear.data.GlucoseRepository
 import com.mohgwatch.wear.service.WristDetectionManager
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 
 class WearActivity : ComponentActivity() {
 
@@ -171,6 +175,36 @@ fun WearAppScreen(repository: GlucoseRepository) {
                     fontWeight = FontWeight.Medium,
                     color = if (isWorn) Color(0xFF10B981) else Color(0xFFEF4444),
                     textAlign = TextAlign.Center
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            // Stops only the phone sound playing now; the next alarm rings normally.
+            val scope = rememberCoroutineScope()
+            var stopResult by remember { mutableStateOf<Boolean?>(null) }
+            var stopping by remember { mutableStateOf(false) }
+            LaunchedEffect(stopResult) {
+                if (stopResult != null) { delay(4_000L); stopResult = null }
+            }
+            FilledTonalButton(
+                onClick = {
+                    stopping = true
+                    scope.launch {
+                        stopResult = com.mohgwatch.wear.service.PhoneAlertControl.stopPhoneSound(context)
+                        stopping = false
+                    }
+                },
+                enabled = !stopping,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Wycisz alarm telefonu", fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            }
+            stopResult?.let { delivered ->
+                Text(
+                    text = if (delivered) "Wysłano do telefonu" else "Brak połączenia z telefonem",
+                    fontSize = 11.sp,
+                    color = if (delivered) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                 )
             }
             Spacer(modifier = Modifier.height(4.dp))

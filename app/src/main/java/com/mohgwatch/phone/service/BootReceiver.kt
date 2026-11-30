@@ -22,8 +22,8 @@ class BootReceiver : BroadcastReceiver() {
                         SyncScheduler.cancel(context, epoch)
                         return@withTimeout
                     }
-                    SyncScheduler.schedule(context, settings.pollIntervalMinutes.coerceIn(1, 5) * 60_000L, epoch)
-                    if (CredentialStore(context).hasCredentials()) {
+                    SyncScheduler.schedule(context, settings.activePollIntervalMinutes * 60_000L, epoch)
+                    if (CredentialStore(context).isReady(settings.dataSource)) {
                         SyncWatchdogWorker.schedule(context)
                         SyncScheduler.resumeService(context, epoch, trigger = "boot")
                     }

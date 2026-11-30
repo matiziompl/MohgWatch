@@ -14,12 +14,19 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <!-- xDrip+ sends with this permission unless "Compatible Broadcast" is on; xDrip+ itself does not define it. -->
+    <uses-permission android:name="com.eveningoutpost.dexdrip.permissions.RECEIVE_BG_ESTIMATE" />
+
+    <queries>
+        <package android:name="com.eveningoutpost.dexdrip" />
+    </queries>
 
     <application
         android:name=".MohgWatchApp"
         android:allowBackup="true"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
@@ -58,6 +65,15 @@
         <receiver
             android:name=".service.SyncAlarmReceiver"
             android:exported="false" />
+
+        <!-- Exported for xDrip+; every broadcast is checked and its value confirmed by the local Web Service. -->
+        <receiver
+            android:name=".service.XDripBroadcastReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.eveningoutpost.dexdrip.BgEstimate" />
+            </intent-filter>
+        </receiver>
 
         <service
             android:name=".service.PhoneWearableListenerService"

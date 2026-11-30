@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import com.google.crypto.tink.Aead
 import com.google.crypto.tink.integration.android.AndroidKeystoreKmsClient
+import com.mohgwatch.core.model.DataSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -73,4 +74,7 @@ class CredentialStore(context: Context) {
     }
 
     suspend fun hasCredentials(): Boolean = getCredentials() != null
+
+    /** xDrip+ needs no login; LibreLinkUp needs saved credentials. */
+    suspend fun isReady(source: DataSource): Boolean = source == DataSource.XDRIP || hasCredentials()
 }

@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
+    <!-- Exclude-only rules: databases/mohgwatch_history.db (glucose history, injections) stays in the backup.
+         Adding any <include> would switch to include-only mode and drop everything else. -->
     <exclude domain="file" path="datastore/mohgwatch_credentials.preferences_pb" />
     <exclude domain="sharedpref" path="mohgwatch_night_readiness.xml" />
+        <exclude domain="sharedpref" path="mohgwatch_xdrip_status.xml" />
 </full-backup-content>

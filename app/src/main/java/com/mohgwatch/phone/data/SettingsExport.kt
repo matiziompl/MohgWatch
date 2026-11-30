@@ -1,6 +1,9 @@
 package com.mohgwatch.phone.data
 
+import com.mohgwatch.core.model.AlarmSoundType
+import com.mohgwatch.core.model.SoundRepeat
 import com.mohgwatch.core.model.UserSettings
+import com.mohgwatch.core.model.soundRepeat
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import java.io.File
@@ -40,10 +43,17 @@ internal object SettingsExport {
             }
             require(lowThreshold < highThreshold) { "Inverted glucose thresholds" }
             require(pollIntervalMinutes in listOf(1, 2, 3, 5))
-            require(staleDataMinutes in 1..60)
+            require(staleDataMinutes in 1..60 && xdripStaleDataMinutes in 1..60)
             require(notificationVolume in 0f..1f && nightNotificationVolume in 0f..1f)
             require(notificationSoundDelaySeconds in 0..30)
             require(alertSnoozeMinutes in 0..30)
+            AlarmSoundType.entries.map { soundRepeat(it) }.forEach {
+                require(it.mode == SoundRepeat.COUNT || it.mode == SoundRepeat.DURATION) { "Invalid sound repeat mode" }
+                require(it.count in SoundRepeat.MIN_COUNT..SoundRepeat.MAX_COUNT && it.seconds in SoundRepeat.MIN_SECONDS..SoundRepeat.MAX_SECONDS)
+            }
+            require(historyRetentionDays in UserSettings.HISTORY_RETENTION_DAYS) { "Invalid history retention" }
+            require(bolusSuggestionStep in UserSettings.BOLUS_SUGGESTION_STEPS) { "Invalid bolus suggestion step" }
+            require(notificationChartHours in UserSettings.NOTIFICATION_CHART_HOURS) { "Invalid notification chart window" }
             val time = Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]")
             require(time.matches(nightStartTime) && time.matches(nightEndTime))
         }

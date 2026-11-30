@@ -4,6 +4,7 @@ import android.util.Log
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.DataMapItem
+import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
 import com.mohgwatch.core.data.DataLayerPaths
 import com.mohgwatch.core.model.WristStatus
@@ -17,6 +18,10 @@ class PhoneWearableListenerService : WearableListenerService() {
 
     companion object {
         private const val TAG = "PhoneWearableListener"
+    }
+
+    override fun onMessageReceived(event: MessageEvent) {
+        if (event.path == DataLayerPaths.STOP_PHONE_ALERT_SOUND) GlucoseSyncService.stopAlertSound(this, "watch")
     }
 
     override fun onDataChanged(dataEvents: DataEventBuffer) {

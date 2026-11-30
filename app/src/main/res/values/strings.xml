@@ -2,8 +2,7 @@
 <resources>
     <string name="app_name">MohgWatch</string>
     <string name="notification_channel_name">Synchronizacja glukozy</string>
-    <string name="notification_channel_desc">Cykliczne pobieranie odczytów glukozy z LibreLinkUp</string>
-    <string name="sync_notification_title">MohgWatch</string>
+    <string name="notification_channel_desc">Odbiór odczytów glukozy z LibreLinkUp lub xDrip+</string>
     <string name="widget_mohgwatch_label">Glukoza</string>
     <string name="widget_mohgwatch_desc">Aktualny poziom glukozy i strzałka trendu</string>
     <string name="widget_injection_sites_label">Miejsca wkłuć</string>

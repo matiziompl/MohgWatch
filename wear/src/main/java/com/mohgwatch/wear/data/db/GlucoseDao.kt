@@ -20,4 +20,7 @@ interface GlucoseDao {
     @Query("DELETE FROM readings WHERE timestamp < :before")
     suspend fun deleteOlderThan(before: Long)
 
+    @Query("DELETE FROM readings")
+    suspend fun deleteAll()
+
 }

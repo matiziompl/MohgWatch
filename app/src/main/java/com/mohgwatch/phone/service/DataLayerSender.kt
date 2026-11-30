@@ -49,7 +49,7 @@ class DataLayerSender(private val context: Context, private val cycleId: () -> S
     /**
      * Wysyła historię 12h odczytów glukozy na zegarek.
      */
-    suspend fun sendGlucoseHistory(readings: List<GlucoseReading>) {
+    suspend fun sendGlucoseHistory(readings: List<GlucoseReading>, sourceKey: String? = null) {
         operation("glucose_history") {
             val request = PutDataMapRequest.create(DataLayerPaths.GLUCOSE_HISTORY).apply {
                 dataMap.putFloatArray(
@@ -64,6 +64,7 @@ class DataLayerSender(private val context: Context, private val cycleId: () -> S
                     DataLayerPaths.Keys.HISTORY_TRENDS,
                     ArrayList(readings.map { it.trendArrow.apiValue })
                 )
+                sourceKey?.let { dataMap.putString(DataLayerPaths.Keys.HISTORY_SOURCE, it) }
                 dataMap.putString(DataLayerPaths.Keys.UPDATE_ID, UUID.randomUUID().toString())
             }.asPutDataRequest().setUrgent()
 
@@ -81,12 +82,12 @@ class DataLayerSender(private val context: Context, private val cycleId: () -> S
                 dataMap.putString(DataLayerPaths.Keys.UNIT, settings.unit.name)
                 dataMap.putFloat(DataLayerPaths.Keys.LOW_THRESHOLD, settings.lowThreshold)
                 dataMap.putFloat(DataLayerPaths.Keys.HIGH_THRESHOLD, settings.highThreshold)
-                dataMap.putInt(DataLayerPaths.Keys.POLL_INTERVAL, settings.pollIntervalMinutes)
+                dataMap.putInt(DataLayerPaths.Keys.POLL_INTERVAL, settings.activePollIntervalMinutes)
                 dataMap.putString(DataLayerPaths.Keys.LANGUAGE, settings.language)
                 dataMap.putString(DataLayerPaths.Keys.WATCH_WRIST_NOTIFY_MODE, settings.watchWristNotifyMode)
                 dataMap.putBoolean(DataLayerPaths.Keys.WATCH_NOTIFY_OUT_OF_RANGE, settings.watchNotifyOutOfRange)
                 dataMap.putBoolean(DataLayerPaths.Keys.NOTIFY_STALE_DATA_WATCH, settings.notifyStaleDataWatch)
-                dataMap.putInt(DataLayerPaths.Keys.STALE_DATA_MINUTES, settings.staleDataMinutes.coerceIn(1, 60))
+                dataMap.putInt(DataLayerPaths.Keys.STALE_DATA_MINUTES, settings.activeStaleDataMinutes)
                 dataMap.putBoolean(DataLayerPaths.Keys.NOTIFY_OUT_OF_RANGE, settings.notifyOutOfRange)
                 dataMap.putBoolean(DataLayerPaths.Keys.ALERT_LOW_HAPTIC_ENABLED, settings.alertLowHapticEnabled)
                 dataMap.putBoolean(DataLayerPaths.Keys.ALERT_HIGH_HAPTIC_ENABLED, settings.alertHighHapticEnabled)

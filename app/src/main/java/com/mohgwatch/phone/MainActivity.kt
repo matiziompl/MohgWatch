@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -46,7 +47,8 @@ class MainActivity : ComponentActivity() {
 
         lifecycleScope.launch {
             val credentialStore = com.mohgwatch.phone.data.CredentialStore(this@MainActivity)
-            if (credentialStore.hasCredentials() && SettingsStore(this@MainActivity).getSettings().isSyncEnabled) {
+            val settings = SettingsStore(this@MainActivity).getSettings()
+            if (credentialStore.isReady(settings.dataSource) && settings.isSyncEnabled) {
                 com.mohgwatch.phone.service.GlucoseSyncService.start(this@MainActivity)
             }
         }
@@ -62,28 +64,33 @@ class MainActivity : ComponentActivity() {
 fun MohgWatchAppContent() {
     val context = LocalContext.current
     val settingsStore = remember { SettingsStore(context) }
-    val settings by settingsStore.settingsFlow.collectAsState(initial = UserSettings())
+    val loadedSettings by settingsStore.settingsFlow.collectAsState(initial = null)
+    val settings = loadedSettings ?: UserSettings()
 
     CompositionLocalProvider(LocalAppLanguage provides settings.language) {
         MohgWatchTheme(
             appTheme = settings.appTheme,
             themeMode = settings.themeMode,
-            logBackgroundColor = settings.logBackgroundColor
+            logBackgroundColor = settings.logBackgroundColor,
+            accentTheme = settings.accentTheme
         ) {
             val backgroundModifier = com.mohgwatch.phone.ui.theme.LocalAppBackgroundBrush.current?.let { brush ->
                 Modifier.background(brush)
             } ?: Modifier.background(MaterialTheme.colorScheme.background)
 
             Box(modifier = Modifier.fillMaxSize().then(backgroundModifier)) {
-                MohgWatchNavigation()
+                // The start screen depends on a setting, so navigation waits for the real values.
+                loadedSettings?.let { MohgWatchNavigation(historyTabEnabled = it.historyTabEnabled) }
             }
         }
     }
 }
 
 @Composable
-fun MohgWatchNavigation() {
+fun MohgWatchNavigation(historyTabEnabled: Boolean = true) {
     val navController = rememberNavController()
+    // Fixed for this launch; toggling the Home tab takes effect on the next start.
+    val startRoute = remember { if (historyTabEnabled) Screen.History.route else Screen.Status.route }
     val currentEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentEntry?.destination?.route
     val selectedTab = Screen.tabForRoute(currentRoute)
@@ -91,7 +98,8 @@ fun MohgWatchNavigation() {
     val onNavigate: (Screen) -> Unit = { screen ->
         navController.navigate(screen.route) { launchSingleTop = true }
     }
-    val bottomNavItems = listOf(
+    val bottomNavItems = listOfNotNull(
+        Triple(Screen.History, Icons.Filled.Home, tr("Główna", "Home")).takeIf { historyTabEnabled },
         Triple(Screen.Status, Icons.Filled.MonitorHeart, tr("Status", "Status")),
         Triple(Screen.SettingsNotifications, Icons.Filled.Notifications, tr("Powiadomienia", "Notifications")),
         Triple(Screen.Settings, Icons.Filled.Settings, tr("Ustawienia", "Settings"))
@@ -110,7 +118,7 @@ fun MohgWatchNavigation() {
                                 onClick = {
                                     if (currentRoute != screen.route) {
                                         navController.navigate(screen.route) {
-                                            popUpTo(Screen.Status.route)
+                                            popUpTo(navController.graph.findStartDestination().id)
                                             launchSingleTop = true
                                         }
                                     }
@@ -129,10 +137,11 @@ fun MohgWatchNavigation() {
             }
         }
     ) { padding ->
-        NavHost(navController = navController, startDestination = Screen.Status.route,
+        NavHost(navController = navController, startDestination = startRoute,
             modifier = Modifier.padding(padding)) {
             composable(Screen.Login.route) { LoginScreen(onLoginSuccess = { navController.popBackStack() }) }
             composable(Screen.Status.route) { StatusScreen(onNavigate) }
+            composable(Screen.History.route) { HistoryScreen() }
             composable(Screen.Settings.route) { SettingsScreen(onNavigate) }
             composable(Screen.SettingsNotifications.route) { NotificationsMenuScreen(onNavigate) }
             composable(Screen.Logs.route) { LogsScreen(onBack) }
@@ -146,6 +155,7 @@ fun MohgWatchNavigation() {
             composable(Screen.SettingsTheme.route) { SettingsThemeScreen(AppearanceSettingsSection.PHONE, onBack) }
             composable(Screen.SettingsWidgets.route) { SettingsThemeScreen(AppearanceSettingsSection.WIDGETS, onBack) }
             composable(Screen.SettingsStatus.route) { SettingsThemeScreen(AppearanceSettingsSection.STATUS, onBack) }
+            composable(Screen.SettingsOngoingNotification.route) { SettingsOngoingNotificationScreen(onBack) }
             composable(Screen.SettingsSync.route) { SettingsSyncScreen(onBack) }
             composable(Screen.Diagnostics.route) { DiagnosticsMenuScreen(onBack, onNavigate) }
             listOf(
@@ -168,7 +178,8 @@ fun MohgWatchNavigation() {
                         onChangeThresholds = { onNavigate(Screen.SettingsDiabetes) },
                         onTestHaptics = { onNavigate(Screen.SettingsTestWatch) },
                         onTestSounds = { onNavigate(Screen.SettingsTestSounds) },
-                        onOpenDiagnostics = { onNavigate(Screen.Logs) })
+                        onOpenDiagnostics = { onNavigate(Screen.Logs) },
+                        onOpenOngoingNotification = { onNavigate(Screen.SettingsOngoingNotification) })
                 }
             }
         }

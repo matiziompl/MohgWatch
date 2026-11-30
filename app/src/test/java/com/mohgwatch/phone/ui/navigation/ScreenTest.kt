@@ -13,7 +13,7 @@ class ScreenTest {
 
     @Test fun settingsDetailsAndCrossLinksSelectSettingsInsteadOfNotifications() {
         for (route in listOf("settings/diabetes", "settings/doses", "settings/sync",
-            "settings/theme", "settings/widgets", "settings/account", "settings/logs",
+            "settings/theme", "settings/widgets", "settings/ongoing-notification", "settings/account", "settings/logs",
             "settings/diagnostics", "settings/tests/sounds", "settings/tests/watch", "settings/tests/simulation")) {
             assertEquals(NavigationTab.SETTINGS, Screen.tabForRoute(route))
         }
@@ -28,5 +28,11 @@ class ScreenTest {
         assertNull(Screen.tabForRoute("settings/sync/companion"))
         assertNull(Screen.tabForRoute("settings/general"))
         assertEquals(NavigationTab.STATUS, Screen.tabForRoute("status"))
+    }
+
+    @Test fun historyHasItsOwnTabLeftOfStatus() {
+        assertEquals(NavigationTab.HISTORY, Screen.tabForRoute("history"))
+        assertEquals(listOf(NavigationTab.HISTORY, NavigationTab.STATUS, NavigationTab.NOTIFICATIONS, NavigationTab.SETTINGS),
+            NavigationTab.entries)
     }
 }

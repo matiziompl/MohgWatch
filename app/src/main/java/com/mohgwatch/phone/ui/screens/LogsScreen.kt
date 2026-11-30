@@ -36,6 +36,7 @@ import com.mohgwatch.phone.data.Diagnostics
 import com.mohgwatch.phone.data.DiagnosticCategory
 import com.mohgwatch.phone.data.DiagnosticFilter
 import com.mohgwatch.phone.util.tr
+import com.mohgwatch.phone.ui.components.SettingsCard
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -172,108 +173,108 @@ fun LogsScreen(onBack: () -> Unit = {}) {
         
         LazyColumn(modifier = Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp)) {
             item {
-                Text(tr("Raport diagnostyczny", "Diagnostic report"), style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    tr("Krótki raport zawiera konfigurację, ostatnią awarię i oś zdarzeń. Pełne logi zachowują szczegóły. Wybierz okres obejmujący nocną przerwę.",
-                        "The short report includes configuration, the latest failure and an event timeline. Full logs retain details. Choose a period covering the overnight gap."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(24, 72, 168).forEach { hours ->
-                        FilterChip(
-                            selected = reportHours == hours && reportFrom.isBlank() && reportTo.isBlank(),
-                            onClick = {
-                                reportHours = hours
-                                reportFrom = ""
-                                reportTo = ""
-                                reportStatus = null
-                            },
-                            enabled = !preparingReport,
-                            label = { Text(if (hours == 168) tr("7 dni", "7 days") else tr("$hours godz.", "$hours hours")) }
+                SettingsCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr("Raport diagnostyczny", "Diagnostic report"), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        tr("Krótki raport zawiera konfigurację, ostatnią awarię i oś zdarzeń. Pełne logi zachowują szczegóły. Wybierz okres obejmujący nocną przerwę.",
+                            "The short report includes configuration, the latest failure and an event timeline. Full logs retain details. Choose a period covering the overnight gap."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(24, 72, 168).forEach { hours ->
+                            FilterChip(
+                                selected = reportHours == hours && reportFrom.isBlank() && reportTo.isBlank(),
+                                onClick = {
+                                    reportHours = hours
+                                    reportFrom = ""
+                                    reportTo = ""
+                                    reportStatus = null
+                                },
+                                enabled = !preparingReport,
+                                label = { Text(if (hours == 168) tr("7 dni", "7 days") else tr("$hours godz.", "$hours hours")) }
+                            )
+                        }
+                    }
+                    Box {
+                        OutlinedButton(onClick = { categoryMenuExpanded = true }, enabled = !preparingReport,
+                            modifier = Modifier.fillMaxWidth()) {
+                            val label = categoryLabels.getValue(reportCategory)
+                            Text(tr("Kategoria: $label", "Category: $label"))
+                        }
+                        DropdownMenu(expanded = categoryMenuExpanded, onDismissRequest = { categoryMenuExpanded = false }) {
+                            DiagnosticCategory.entries.forEach { category ->
+                                DropdownMenuItem(text = { Text(categoryLabels.getValue(category)) }, onClick = {
+                                    reportCategory = category
+                                    categoryMenuExpanded = false
+                                    reportStatus = null
+                                })
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+                            value = reportErrorsOnly, enabled = !preparingReport, role = Role.Switch,
+                            onValueChange = { reportErrorsOnly = it; reportStatus = null }
+                        ),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(tr("Tylko błędy", "Errors only"), modifier = Modifier.weight(1f))
+                        Switch(checked = reportErrorsOnly, onCheckedChange = null, enabled = !preparingReport)
+                    }
+                    TextButton(onClick = { advancedFiltersExpanded = !advancedFiltersExpanded },
+                        enabled = !preparingReport, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (advancedFiltersExpanded) tr("Ukryj dodatkowe filtry", "Hide additional filters")
+                            else tr("Dodatkowe filtry i zakres dat", "Additional filters and date range"))
+                    }
+                    if (!advancedFiltersExpanded && listOf(reportCycleId, reportRunId, reportFrom, reportTo).any(String::isNotBlank)) {
+                        Text(tr("Dodatkowe filtry są aktywne.", "Additional filters are active."),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (advancedFiltersExpanded) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(value = reportCycleId, onValueChange = { reportCycleId = it; reportStatus = null },
+                                label = { Text(tr("Identyfikator cyklu (opcjonalnie)", "Cycle ID (optional)")) },
+                                enabled = !preparingReport, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(value = reportRunId, onValueChange = { reportRunId = it; reportStatus = null },
+                                label = { Text(tr("Identyfikator pomiaru (opcjonalnie)", "Run ID (optional)")) },
+                                enabled = !preparingReport, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            Text(tr("Daty: ISO z przesunięciem strefy (np. 2026-10-25T08:00+01:00) lub yyyy-MM-dd HH:mm w bieżącej strefie. Puste pola korzystają z wybranego okresu do chwili naciśnięcia przycisku.",
+                                "Dates: ISO with a time zone offset (e.g. 2026-10-25T08:00+01:00) or yyyy-MM-dd HH:mm in the current zone. Blank fields use the selected period ending when you tap the button."),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            OutlinedTextField(value = reportFrom, onValueChange = { reportFrom = it; reportStatus = null },
+                                label = { Text(tr("Od (opcjonalnie)", "From (optional)")) },
+                                enabled = !preparingReport, singleLine = true, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(value = reportTo, onValueChange = { reportTo = it; reportStatus = null },
+                                label = { Text(tr("Do (opcjonalnie)", "To (optional)")) },
+                                enabled = !preparingReport, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                    Button(
+                        onClick = { prepareReport(exportFull = false) },
+                        enabled = !preparingReport,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(tr("Kopiuj raport diagnostyczny", "Copy diagnostic report")) }
+                    OutlinedButton(
+                        onClick = { prepareReport(exportFull = true) },
+                        enabled = !preparingReport,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(exportTitle) }
+                    Text(
+                        tr("Logi przetrwają restart procesu. Retencja: do 7 dni i 8 MiB. Raport podaje faktyczny zakres i ewentualne obcięcie; luka w logach sama nie dowodzi zabicia procesu.",
+                            "Logs survive process restarts. Retention: up to 7 days and 8 MiB. The report states actual coverage and any truncation; a log gap alone does not prove the process was killed."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    reportStatus?.let { status ->
+                        Text(
+                            status,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                         )
                     }
                 }
-                Box {
-                    OutlinedButton(onClick = { categoryMenuExpanded = true }, enabled = !preparingReport,
-                        modifier = Modifier.fillMaxWidth()) {
-                        val label = categoryLabels.getValue(reportCategory)
-                        Text(tr("Kategoria: $label", "Category: $label"))
-                    }
-                    DropdownMenu(expanded = categoryMenuExpanded, onDismissRequest = { categoryMenuExpanded = false }) {
-                        DiagnosticCategory.entries.forEach { category ->
-                            DropdownMenuItem(text = { Text(categoryLabels.getValue(category)) }, onClick = {
-                                reportCategory = category
-                                categoryMenuExpanded = false
-                                reportStatus = null
-                            })
-                        }
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
-                        value = reportErrorsOnly, enabled = !preparingReport, role = Role.Switch,
-                        onValueChange = { reportErrorsOnly = it; reportStatus = null }
-                    ),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(tr("Tylko błędy", "Errors only"), modifier = Modifier.weight(1f))
-                    Switch(checked = reportErrorsOnly, onCheckedChange = null, enabled = !preparingReport)
-                }
-                TextButton(onClick = { advancedFiltersExpanded = !advancedFiltersExpanded },
-                    enabled = !preparingReport, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (advancedFiltersExpanded) tr("Ukryj dodatkowe filtry", "Hide additional filters")
-                        else tr("Dodatkowe filtry i zakres dat", "Additional filters and date range"))
-                }
-                if (!advancedFiltersExpanded && listOf(reportCycleId, reportRunId, reportFrom, reportTo).any(String::isNotBlank)) {
-                    Text(tr("Dodatkowe filtry są aktywne.", "Additional filters are active."),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if (advancedFiltersExpanded) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = reportCycleId, onValueChange = { reportCycleId = it; reportStatus = null },
-                            label = { Text(tr("Identyfikator cyklu (opcjonalnie)", "Cycle ID (optional)")) },
-                            enabled = !preparingReport, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = reportRunId, onValueChange = { reportRunId = it; reportStatus = null },
-                            label = { Text(tr("Identyfikator pomiaru (opcjonalnie)", "Run ID (optional)")) },
-                            enabled = !preparingReport, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        Text(tr("Daty: ISO z przesunięciem strefy (np. 2026-10-25T08:00+01:00) lub yyyy-MM-dd HH:mm w bieżącej strefie. Puste pola korzystają z wybranego okresu do chwili naciśnięcia przycisku.",
-                            "Dates: ISO with a time zone offset (e.g. 2026-10-25T08:00+01:00) or yyyy-MM-dd HH:mm in the current zone. Blank fields use the selected period ending when you tap the button."),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        OutlinedTextField(value = reportFrom, onValueChange = { reportFrom = it; reportStatus = null },
-                            label = { Text(tr("Od (opcjonalnie)", "From (optional)")) },
-                            enabled = !preparingReport, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = reportTo, onValueChange = { reportTo = it; reportStatus = null },
-                            label = { Text(tr("Do (opcjonalnie)", "To (optional)")) },
-                            enabled = !preparingReport, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    }
-                }
-                Button(
-                    onClick = { prepareReport(exportFull = false) },
-                    enabled = !preparingReport,
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text(tr("Kopiuj raport diagnostyczny", "Copy diagnostic report")) }
-                OutlinedButton(
-                    onClick = { prepareReport(exportFull = true) },
-                    enabled = !preparingReport,
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text(exportTitle) }
-                Text(
-                    tr("Logi przetrwają restart procesu. Retencja: do 7 dni i 8 MiB. Raport podaje faktyczny zakres i ewentualne obcięcie; luka w logach sama nie dowodzi zabicia procesu.",
-                        "Logs survive process restarts. Retention: up to 7 days and 8 MiB. The report states actual coverage and any truncation; a log gap alone does not prove the process was killed."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                reportStatus?.let { status ->
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        status,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                    )
-                }
-                HorizontalDivider(Modifier.padding(vertical = 20.dp))
+                Spacer(Modifier.height(24.dp))
                 Text("Historia rozłączeń", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(12.dp))
             }
@@ -304,7 +305,7 @@ fun LogsScreen(onBack: () -> Unit = {}) {
                                 com.mohgwatch.core.model.DisconnectReason.NETWORK_ERROR -> "Brak połączenia z internetem (Wi-Fi lub dane komórkowe)."
                                 com.mohgwatch.core.model.DisconnectReason.ANDROID_NETWORK_BLOCKED -> "Android ograniczył sieć aplikacji. Sprawdź wyjątek od optymalizacji baterii i ustawienia danych w tle."
                                 com.mohgwatch.core.model.DisconnectReason.AUTH_ERROR -> "Nieprawidłowe dane logowania (zmieniono hasło lub wygasła sesja)."
-                                com.mohgwatch.core.model.DisconnectReason.API_ERROR -> "Błąd lub przerwa techniczna po stronie serwerów LibreLinkUp."
+                                com.mohgwatch.core.model.DisconnectReason.API_ERROR -> "Źródło nie dostarczyło nowych odczytów: błąd lub przerwa serwerów LibreLinkUp albo brak potwierdzonych odczytów z xDrip+."
                                 com.mohgwatch.core.model.DisconnectReason.SYSTEM_KILLED -> "Historyczna klasyfikacja przerwy. Sama luka w logach nie potwierdza zabicia procesu; sprawdź raport diagnostyczny i zapis poprzedniego zakończenia procesu."
                                 com.mohgwatch.core.model.DisconnectReason.UNKNOWN -> "Nieznany powód utraty łączności."
                             }
@@ -370,6 +371,7 @@ fun LogCard(log: DisconnectLog, backgroundColor: Color, textColor: Color) {
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(text = log.reason.label, color = textColor, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                log.source?.let { Text(text = it.displayName, color = textColor, style = MaterialTheme.typography.bodySmall) }
                 if (log.reconnectTime != null) {
                     Text(text = "${log.getDurationMinutes()} min", color = textColor, style = MaterialTheme.typography.bodySmall)
                 }

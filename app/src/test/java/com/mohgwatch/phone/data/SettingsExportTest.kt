@@ -2,6 +2,7 @@ package com.mohgwatch.phone.data
 
 import com.mohgwatch.core.model.GlucoseUnit
 import com.mohgwatch.core.model.AppTheme
+import com.mohgwatch.core.model.DataSource
 import com.mohgwatch.core.model.ThemeMode
 import com.mohgwatch.core.model.TrendVibrationPattern
 import com.mohgwatch.core.model.UserSettings
@@ -230,5 +231,44 @@ class SettingsExportTest {
 
     private fun assertRejected(json: String) {
         assertThrows("Must reject: $json", Exception::class.java) { SettingsExport.fromJson(json) }
+    }
+
+    @Test fun `old exports without source fields import with LibreLinkUp defaults`() {
+        val imported = SettingsExport.fromJson("""{"schemaVersion":1,"settings":{"lowThreshold":72.0,"staleDataMinutes":12}}""")
+        assertEquals(DataSource.LIBRE_LINK_UP, imported.dataSource)
+        assertEquals(15, imported.xdripStaleDataMinutes)
+        assertTrue(imported.showSourceOnStatus && imported.showSourceInNotification)
+        assertEquals(12, imported.activeStaleDataMinutes)
+    }
+
+    @Test fun `xDrip settings round-trip and invalid xDrip freshness is rejected`() {
+        val settings = UserSettings(dataSource = DataSource.XDRIP, xdripStaleDataMinutes = 20, showSourceInNotification = false)
+        assertEquals(settings, SettingsExport.fromJson(SettingsExport.toJson(settings, 0L)))
+        assertThrows(IllegalArgumentException::class.java) {
+            SettingsExport.fromJson("""{"schemaVersion":1,"settings":{"xdripStaleDataMinutes":0}}""")
+        }
+        assertThrows(Exception::class.java) {
+            SettingsExport.fromJson("""{"schemaVersion":1,"settings":{"dataSource":"DEXCOM_SHARE"}}""")
+        }
+    }
+
+    @Test fun `sound repetition round-trips, defaults to one play and rejects invalid values`() {
+        val old = SettingsExport.fromJson("""{"schemaVersion":1,"settings":{"lowThreshold":72.0}}""")
+        assertEquals(1, old.lowSoundRepeatCount)
+        assertEquals("count", old.disconnectSoundRepeatMode)
+        val custom = UserSettings(lowSoundRepeatMode = "duration", lowSoundRepeatSeconds = 120, highSoundRepeatCount = 4)
+        assertEquals(custom, SettingsExport.fromJson(SettingsExport.toJson(custom, 0L)))
+        for (bad in listOf(""""lowSoundRepeatMode":"forever"""", """"highSoundRepeatCount":11""", """"disconnectSoundRepeatSeconds":181""")) {
+            assertThrows(IllegalArgumentException::class.java) {
+                SettingsExport.fromJson("""{"schemaVersion":1,"settings":{$bad}}""")
+            }
+        }
+    }
+
+    @Test fun `accent colour round-trips and old exports use match background`() {
+        val old = SettingsExport.fromJson("""{"schemaVersion":1,"settings":{"appTheme":"BLUE"}}""")
+        assertEquals(AppTheme.MATCH_BACKGROUND, old.accentTheme)
+        val custom = UserSettings(accentTheme = AppTheme.AMBER)
+        assertEquals(custom, SettingsExport.fromJson(SettingsExport.toJson(custom, 0L)))
     }
 }

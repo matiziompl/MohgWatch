@@ -198,6 +198,7 @@ object Diagnostics {
         appendLine(snapshot(context))
         val settings = readConfiguration { SettingsStore(context).getSettings() }
         if (settings == null) appendLine("Ustawienia: nieznane (timeout)") else {
+            appendLine("source=${settings.dataSource}; activeIntervalMinutes=${settings.activePollIntervalMinutes}; activeStaleMinutes=${settings.activeStaleDataMinutes}")
             appendLine("sync=${settings.isSyncEnabled}; intervalMinutes=${settings.pollIntervalMinutes}; persistentWakeLockSetting=${settings.persistentWakeLockEnabled}")
             appendLine("alarmLow=${settings.lowThreshold}; alarmHigh=${settings.highThreshold}; phoneAlarm=${settings.notifyOutOfRange}; watchAlarm=${settings.watchNotifyOutOfRange}; watchStale=${settings.notifyStaleDataWatch}; staleMinutes=${settings.staleDataMinutes}")
             appendLine("hapticLowEnabled=${settings.alertLowHapticEnabled}; hapticHighEnabled=${settings.alertHighHapticEnabled}")

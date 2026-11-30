@@ -21,8 +21,8 @@ class SyncAlarmReceiver : BroadcastReceiver() {
                         SyncScheduler.cancel(context, epoch)
                         return@withTimeout
                     }
-                    SyncScheduler.schedule(context, settings.pollIntervalMinutes.coerceIn(1, 5) * 60_000L, epoch)
-                    if (CredentialStore(context).hasCredentials()) SyncScheduler.resumeService(context, epoch, trigger = "alarm")
+                    SyncScheduler.schedule(context, settings.activePollIntervalMinutes * 60_000L, epoch)
+                    if (CredentialStore(context).isReady(settings.dataSource)) SyncScheduler.resumeService(context, epoch, trigger = "alarm")
                 }
             } catch (error: TimeoutCancellationException) {
                 Diagnostics.record(context, "SYNC_ALARM_HANDLER_TIMEOUT", "limitMs=8000 epoch=$epoch; alarm awaryjny zaplanowany przed odczytem ustawień")
