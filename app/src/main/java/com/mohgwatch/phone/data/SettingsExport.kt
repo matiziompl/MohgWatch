@@ -54,6 +54,9 @@ internal object SettingsExport {
             require(historyRetentionDays in UserSettings.HISTORY_RETENTION_DAYS) { "Invalid history retention" }
             require(bolusSuggestionStep in UserSettings.BOLUS_SUGGESTION_STEPS) { "Invalid bolus suggestion step" }
             require(notificationChartHours in UserSettings.NOTIFICATION_CHART_HOURS) { "Invalid notification chart window" }
+            require(chartGridBaseMgDl in UserSettings.CHART_GRID_BASE_RANGE && chartGridStepMgDl in UserSettings.CHART_GRID_STEP_RANGE) {
+                "Invalid chart grid"
+            }
             val time = Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]")
             require(time.matches(nightStartTime) && time.matches(nightEndTime))
         }

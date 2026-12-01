@@ -19,9 +19,11 @@ sealed class Screen(val route: String, val tab: NavigationTab? = NavigationTab.S
 
     data object SettingsDiabetes : Screen("settings/diabetes")
     data object SettingsDoses : Screen("settings/doses")
+    data object SettingsInjections : Screen("settings/injections")
     data object SettingsSync : Screen("settings/sync")
     data object SettingsTheme : Screen("settings/theme")
     data object SettingsWidgets : Screen("settings/widgets")
+    data object SettingsHome : Screen("settings/home")
     data object SettingsStatus : Screen("settings/status")
     data object SettingsOngoingNotification : Screen("settings/ongoing-notification")
     data object SettingsAccount : Screen("settings/account")
@@ -34,8 +36,8 @@ sealed class Screen(val route: String, val tab: NavigationTab? = NavigationTab.S
     companion object {
         val notificationPages: List<Screen> get() = listOf(NotificationGlucose, NotificationHaptics,
             NotificationSounds, NotificationNight, NotificationConnection, NotificationWrist)
-        val settingsPages: List<Screen> get() = listOf(SettingsDiabetes, SettingsDoses, SettingsSync,
-            SettingsTheme, SettingsWidgets, SettingsStatus, SettingsOngoingNotification, SettingsAccount, Logs, Diagnostics)
+        val settingsPages: List<Screen> get() = listOf(SettingsDiabetes, SettingsDoses, SettingsInjections, SettingsSync,
+            SettingsTheme, SettingsWidgets, SettingsHome, SettingsStatus, SettingsOngoingNotification, SettingsAccount, Logs, Diagnostics)
         val testPages: List<Screen> get() = listOf(SettingsTestSounds, SettingsTestWatch, SettingsTestSimulation)
         val all: List<Screen> get() = listOf(Login, Status, History, Settings, SettingsNotifications) +
             notificationPages + settingsPages + testPages

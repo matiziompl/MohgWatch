@@ -60,6 +60,8 @@ enum class WidgetBgColor(val label: String) {
     ACID("Acid")
 }
 
+enum class ChartOverlayMode { NEVER, ON_HOLD, ALWAYS }
+
 /**
  * Ustawienia użytkownika synchronizowane między telefonem a zegarkiem.
  */
@@ -138,7 +140,18 @@ data class UserSettings(
     val notificationChartEnabled: Boolean = false,
     val notificationChartHours: Int = 3,
     /** Small chart also in the collapsed notification; Android cannot be forced to keep it expanded. */
-    val notificationChartAlwaysVisible: Boolean = false
+    val notificationChartAlwaysVisible: Boolean = false,
+    /** Vertical lines at injection times on the Home chart. */
+    val chartInjectionLines: ChartOverlayMode = ChartOverlayMode.ON_HOLD,
+    /** Injection time above its dose label: always, or only while the chart is held. */
+    val chartInjectionTimeAlways: Boolean = false,
+    /** Holding and dragging on the Home chart shows the reading under the finger. */
+    val chartScrubEnabled: Boolean = true,
+    /** Horizontal grid lines at base, base + step, …; in mg/dL. */
+    val chartGridBaseMgDl: Int = 100,
+    val chartGridStepMgDl: Int = 50,
+    /** Injection form: the multiplier is picked on a scroll wheel instead of typed. */
+    val multiplierWheel: Boolean = true
 ) {
     val activeStaleDataMinutes: Int
         get() = (if (dataSource == DataSource.XDRIP) xdripStaleDataMinutes else staleDataMinutes).coerceIn(1, 60)
@@ -152,6 +165,8 @@ data class UserSettings(
         val HISTORY_RETENTION_DAYS = listOf(90, 365, 730)
         val BOLUS_SUGGESTION_STEPS = listOf(0.1f, 0.5f, 1f)
         val NOTIFICATION_CHART_HOURS = listOf(1, 3, 6)
+        val CHART_GRID_BASE_RANGE = 40..400
+        val CHART_GRID_STEP_RANGE = 10..200
     }
 
 

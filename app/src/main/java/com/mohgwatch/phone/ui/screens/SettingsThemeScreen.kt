@@ -97,25 +97,6 @@ fun SettingsThemeScreen(
                         }
                     }
                 }
-                com.mohgwatch.phone.ui.components.SettingsCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(tr("Zakładka Główna", "Home tab"), style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                tr("Odczyt, wykres i dziennik wstrzyknięć; otwiera się po uruchomieniu aplikacji. Po wyłączeniu startuje Status, a dane zostają zapisane.",
-                                    "Reading, chart and injection log; opens when the app starts. When off, the app starts on Status and the data is kept."),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = settings.historyTabEnabled,
-                            onCheckedChange = { enabled ->
-                                scope.launch { settingsStore.saveSettings(settingsStore.getSettings().copy(historyTabEnabled = enabled)) }
-                            }
-                        )
-                    }
-                }
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     shape = RoundedCornerShape(16.dp),

@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import com.mohgwatch.core.model.AppTheme
+import com.mohgwatch.core.model.ChartOverlayMode
 import com.mohgwatch.core.model.DataSource
 import com.mohgwatch.core.model.SoundRepeat
 import com.mohgwatch.core.model.GlucoseUnit
@@ -94,6 +95,12 @@ class SettingsStore(private val context: Context) {
         val NOTIFICATION_CHART_ENABLED = booleanPreferencesKey("notification_chart_enabled")
         val NOTIFICATION_CHART_HOURS = intPreferencesKey("notification_chart_hours")
         val NOTIFICATION_CHART_ALWAYS_VISIBLE = booleanPreferencesKey("notification_chart_always_visible")
+        val CHART_INJECTION_LINES = stringPreferencesKey("chart_injection_lines")
+        val CHART_INJECTION_TIME_ALWAYS = booleanPreferencesKey("chart_injection_time_always")
+        val CHART_SCRUB_ENABLED = booleanPreferencesKey("chart_scrub_enabled")
+        val CHART_GRID_BASE = intPreferencesKey("chart_grid_base")
+        val CHART_GRID_STEP = intPreferencesKey("chart_grid_step")
+        val MULTIPLIER_WHEEL = booleanPreferencesKey("multiplier_wheel")
     }
 
     private fun <T> allowed(value: T?, options: List<T>, default: T): T = value?.takeIf { it in options } ?: default
@@ -186,7 +193,14 @@ class SettingsStore(private val context: Context) {
             notificationShowDelta = prefs[Keys.NOTIFICATION_SHOW_DELTA] ?: true,
             notificationChartEnabled = prefs[Keys.NOTIFICATION_CHART_ENABLED] ?: false,
             notificationChartHours = allowed(prefs[Keys.NOTIFICATION_CHART_HOURS], UserSettings.NOTIFICATION_CHART_HOURS, 3),
-            notificationChartAlwaysVisible = prefs[Keys.NOTIFICATION_CHART_ALWAYS_VISIBLE] ?: false
+            notificationChartAlwaysVisible = prefs[Keys.NOTIFICATION_CHART_ALWAYS_VISIBLE] ?: false,
+            chartInjectionLines = prefs[Keys.CHART_INJECTION_LINES]?.let { runCatching { ChartOverlayMode.valueOf(it) }.getOrNull() }
+                ?: ChartOverlayMode.ON_HOLD,
+            chartInjectionTimeAlways = prefs[Keys.CHART_INJECTION_TIME_ALWAYS] ?: false,
+            chartScrubEnabled = prefs[Keys.CHART_SCRUB_ENABLED] ?: true,
+            chartGridBaseMgDl = (prefs[Keys.CHART_GRID_BASE] ?: 100).coerceIn(UserSettings.CHART_GRID_BASE_RANGE),
+            chartGridStepMgDl = (prefs[Keys.CHART_GRID_STEP] ?: 50).coerceIn(UserSettings.CHART_GRID_STEP_RANGE),
+            multiplierWheel = prefs[Keys.MULTIPLIER_WHEEL] ?: true
         )
     }
 
@@ -269,6 +283,12 @@ class SettingsStore(private val context: Context) {
             prefs[Keys.NOTIFICATION_CHART_ENABLED] = settings.notificationChartEnabled
             prefs[Keys.NOTIFICATION_CHART_HOURS] = allowed(settings.notificationChartHours, UserSettings.NOTIFICATION_CHART_HOURS, 3)
             prefs[Keys.NOTIFICATION_CHART_ALWAYS_VISIBLE] = settings.notificationChartAlwaysVisible
+            prefs[Keys.CHART_INJECTION_LINES] = settings.chartInjectionLines.name
+            prefs[Keys.CHART_INJECTION_TIME_ALWAYS] = settings.chartInjectionTimeAlways
+            prefs[Keys.CHART_SCRUB_ENABLED] = settings.chartScrubEnabled
+            prefs[Keys.CHART_GRID_BASE] = settings.chartGridBaseMgDl.coerceIn(UserSettings.CHART_GRID_BASE_RANGE)
+            prefs[Keys.CHART_GRID_STEP] = settings.chartGridStepMgDl.coerceIn(UserSettings.CHART_GRID_STEP_RANGE)
+            prefs[Keys.MULTIPLIER_WHEEL] = settings.multiplierWheel
         }
     }
 }

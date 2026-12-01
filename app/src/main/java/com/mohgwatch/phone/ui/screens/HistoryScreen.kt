@@ -1,6 +1,12 @@
 package com.mohgwatch.phone.ui.screens
 
 import androidx.compose.foundation.Canvas
+import com.mohgwatch.core.model.ChartOverlayMode
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -32,6 +38,7 @@ import com.mohgwatch.phone.data.history.HistoryCsv
 import com.mohgwatch.phone.data.history.HistoryDatabase
 import com.mohgwatch.phone.data.history.Injection
 import com.mohgwatch.phone.data.history.InjectionDraft
+import com.mohgwatch.phone.data.history.InjectionForm
 import com.mohgwatch.phone.data.history.InjectionType
 import com.mohgwatch.phone.data.history.MealType
 import com.mohgwatch.phone.data.history.SourceCode
@@ -118,8 +125,10 @@ fun HistoryScreen() {
                 SmallFloatingActionButton(
                     onClick = {
                         scope.launch {
-                            adding = InjectionDraft(type = InjectionType.BOLUS, timestamp = System.currentTimeMillis(),
+                            val draft = InjectionDraft(type = InjectionType.BOLUS, timestamp = System.currentTimeMillis(),
                                 multiplier = HistoryCsv.decimal(dao.lastMultiplier(), 2))
+                            val lastMeal = dao.lastMainMeal()?.let { name -> MealType.entries.firstOrNull { it.name == name } }
+                            adding = InjectionForm.withMeal(draft, InjectionForm.nextMeal(lastMeal), settings.mealMultipliers())
                         }
                     },
                     containerColor = MaterialTheme.colorScheme.tertiaryContainer,
@@ -186,6 +195,7 @@ fun HistoryScreen() {
             initial = draft,
             step = settings.bolusSuggestionStep,
             mealMultipliers = settings.mealMultipliers(),
+            multiplierWheel = settings.multiplierWheel,
             onDismiss = { adding = null },
             onSave = { injection ->
                 adding = null
@@ -287,7 +297,10 @@ private fun RangeLabel(text: String) {
     Text(text, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 1)
 }
 
-/** Line chart with threshold lines and injection markers; colours come from the app theme. */
+/**
+ * Line chart with guide and threshold lines and injection markers; colours come from the app theme.
+ * Holding the chart shows injection lines and times (per settings) and, while dragging, the reading under the finger.
+ */
 @Composable
 private fun GlucoseHistoryChart(
     readings: List<GlucoseRecord>,
@@ -300,6 +313,7 @@ private fun GlucoseHistoryChart(
 ) {
     val colors = MaterialTheme.colorScheme
     val measurer = rememberTextMeasurer()
+    val haptics = LocalHapticFeedback.current
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = colors.onSurfaceVariant)
     val noData = tr("Brak odczytów w tym okresie", "No readings in this period")
     val unitLabel = tr("j", "u")
@@ -307,13 +321,30 @@ private fun GlucoseHistoryChart(
         ChartScale.of(from, to, readings.map { it.valueMgDl }, settings.lowThreshold, settings.highThreshold)
     }
     val ticks = remember(from, to, hours) { ChartScale.hourTicks(from, to, historyZone, if (hours <= 6) 1 else hours / 6) }
+    val grid = remember(scale, settings.chartGridBaseMgDl, settings.chartGridStepMgDl) {
+        ChartScale.gridLines(settings.chartGridBaseMgDl, settings.chartGridStepMgDl, scale.minMgDl, scale.maxMgDl)
+    }
+    val timestamps = remember(readings) { readings.map { it.timestamp } }
+    /** Finger position while the chart is held; null otherwise. */
+    var touch by remember { mutableStateOf<Offset?>(null) }
+    val held = touch != null
+    val showLines = settings.chartInjectionLines == ChartOverlayMode.ALWAYS || (held && settings.chartInjectionLines == ChartOverlayMode.ON_HOLD)
+    val showTimes = settings.chartInjectionTimeAlways || held
 
-    Canvas(modifier) {
+    Canvas(modifier.pointerInput(Unit) {
+        detectDragGesturesAfterLongPress(
+            onDragStart = { touch = it; haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+            onDragEnd = { touch = null },
+            onDragCancel = { touch = null }
+        ) { change, _ -> touch = change.position }
+    }) {
         val left = 36.dp.toPx()
-        val top = 16.dp.toPx()
+        // Injections get two label rows: the time (when shown) above the dose.
+        val top = if (injections.isEmpty()) 16.dp.toPx() else 34.dp.toPx()
         val bottom = 18.dp.toPx()
         val width = size.width - left
         val height = size.height - top - bottom
+        val thin = 1.dp.toPx()
         fun px(timestamp: Long) = left + scale.x(timestamp, width)
         fun py(value: Float) = top + scale.y(value, height)
 
@@ -321,15 +352,26 @@ private fun GlucoseHistoryChart(
         val glowTop = py(TARGET_MAX_MG_DL)
         drawRect(Green500.copy(alpha = 0.12f), Offset(left, glowTop), Size(width, py(TARGET_MIN_MG_DL) - glowTop))
 
+        val thresholds = listOf(settings.highThreshold to GlucoseHigh, settings.lowThreshold to GlucoseLow)
+        grid.forEach { value ->
+            val y = py(value)
+            drawLine(colors.outlineVariant, Offset(left, y), Offset(size.width, y), thin)
+            val text = measurer.measure(GlucoseFormatter.format(value, settings.unit), labelStyle)
+            // The coloured threshold labels win when they would overlap.
+            if (thresholds.none { (threshold, _) -> kotlin.math.abs(py(threshold) - y) < text.size.height }) {
+                drawText(text, topLeft = Offset(0f, y - text.size.height / 2f))
+            }
+        }
+
         ticks.forEach { tick ->
             val x = px(tick)
-            drawLine(colors.outlineVariant, Offset(x, top), Offset(x, top + height), 1.dp.toPx())
+            drawLine(colors.outlineVariant, Offset(x, top), Offset(x, top + height), thin)
             val text = measurer.measure(formatLocal(tick, hourOnly), labelStyle)
             drawText(text, topLeft = Offset((x - text.size.width / 2f).coerceIn(left, size.width - text.size.width),
                 top + height + 2.dp.toPx()))
         }
 
-        listOf(settings.highThreshold to GlucoseHigh, settings.lowThreshold to GlucoseLow).forEach { (value, color) ->
+        thresholds.forEach { (value, color) ->
             val y = py(value)
             drawLine(color, Offset(left, y), Offset(size.width, y), 0.75.dp.toPx())
             val text = measurer.measure(GlucoseFormatter.format(value, settings.unit), labelStyle.copy(color = color))
@@ -339,8 +381,15 @@ private fun GlucoseHistoryChart(
         injections.forEach { injection ->
             val x = px(injection.timestamp)
             val color = if (injection.type == InjectionType.BOLUS) colors.tertiary else colors.secondary
-            val text = measurer.measure("${HistoryCsv.decimal(injection.insulinUnits, 2)} $unitLabel", labelStyle.copy(color = color))
-            drawText(text, topLeft = Offset((x - text.size.width / 2f).coerceIn(left, size.width - text.size.width), 0f))
+            if (showLines) drawLine(color.copy(alpha = 0.7f), Offset(x, top), Offset(x, top + height), thin)
+            val dose = measurer.measure("${HistoryCsv.decimal(injection.insulinUnits, 2)} $unitLabel", labelStyle.copy(color = color))
+            val doseTop = top - dose.size.height - 1.dp.toPx()
+            drawText(dose, topLeft = Offset((x - dose.size.width / 2f).coerceIn(left, size.width - dose.size.width), doseTop))
+            if (showTimes) {
+                val time = measurer.measure(formatLocal(injection.timestamp, hourMinute), labelStyle.copy(color = color))
+                drawText(time, topLeft = Offset((x - time.size.width / 2f).coerceIn(left, size.width - time.size.width),
+                    (doseTop - time.size.height).coerceAtLeast(0f)))
+            }
         }
 
         if (readings.isEmpty()) {
@@ -358,5 +407,26 @@ private fun GlucoseHistoryChart(
             drawCircle(colors.primary, 1.5.dp.toPx(), Offset(x, y))
         }
         drawPath(path, colors.primary, style = Stroke(width = 2.5.dp.toPx()))
+
+        val finger = touch
+        if (finger != null && settings.chartScrubEnabled) {
+            val target = from + ((finger.x - left) / width * (to - from)).toLong()
+            val reading = ChartScale.nearestIndex(timestamps, target)?.let { readings[it] } ?: return@Canvas
+            val x = px(reading.timestamp)
+            val y = py(reading.valueMgDl)
+            drawLine(colors.onSurface, Offset(x, top), Offset(x, top + height), thin)
+            drawCircle(colors.surface, 5.dp.toPx(), Offset(x, y))
+            drawCircle(colors.primary, 4.dp.toPx(), Offset(x, y))
+            val text = measurer.measure(
+                "${GlucoseFormatter.format(reading.valueMgDl, settings.unit)} ${settings.unit.label} · ${formatLocal(reading.timestamp, hourMinute)}",
+                labelStyle.copy(color = colors.onSurface, fontWeight = FontWeight.Bold))
+            val pad = 4.dp.toPx()
+            val boxWidth = text.size.width + 2 * pad
+            val boxLeft = (x - boxWidth / 2f).coerceIn(left, size.width - boxWidth)
+            val boxTop = top + pad
+            drawRoundRect(colors.surfaceVariant, Offset(boxLeft, boxTop), Size(boxWidth, text.size.height + 2 * pad),
+                CornerRadius(pad, pad))
+            drawText(text, topLeft = Offset(boxLeft + pad, boxTop + pad))
+        }
     }
 }

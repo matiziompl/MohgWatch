@@ -156,6 +156,8 @@ fun MohgWatchNavigation(historyTabEnabled: Boolean = true) {
             composable(Screen.SettingsWidgets.route) { SettingsThemeScreen(AppearanceSettingsSection.WIDGETS, onBack) }
             composable(Screen.SettingsStatus.route) { SettingsThemeScreen(AppearanceSettingsSection.STATUS, onBack) }
             composable(Screen.SettingsOngoingNotification.route) { SettingsOngoingNotificationScreen(onBack) }
+            composable(Screen.SettingsHome.route) { SettingsHomeScreen(onBack) }
+            composable(Screen.SettingsInjections.route) { SettingsInjectionsScreen(onBack) }
             composable(Screen.SettingsSync.route) { SettingsSyncScreen(onBack) }
             composable(Screen.Diagnostics.route) { DiagnosticsMenuScreen(onBack, onNavigate) }
             listOf(

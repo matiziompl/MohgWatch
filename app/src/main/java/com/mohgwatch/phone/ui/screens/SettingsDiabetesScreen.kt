@@ -271,36 +271,6 @@ fun SettingsDiabetesScreen(onBack: () -> Unit, section: DiabetesSettingsSection 
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            com.mohgwatch.phone.ui.components.SettingsCard {
-                Text(tr("Podpowiedź bolusa", "Bolus hint"), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    tr("Okno wstrzyknięcia proponuje węglowodany / 10 × mnożnik, zaokrąglone do wybranego kroku. Podpowiedź trzeba zaakceptować przyciskiem „Użyj”.",
-                        "The injection form suggests carbs / 10 × multiplier, rounded to the chosen step. The hint must be accepted with “Use”."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    UserSettings.BOLUS_SUGGESTION_STEPS.forEach { step ->
-                        FilterChip(
-                            selected = settings.bolusSuggestionStep == step,
-                            enabled = loadedSettings != null,
-                            onClick = {
-                                scope.launch {
-                                    doseSaveMutex.withLock {
-                                        settingsStore.saveSettings(settingsStore.getSettings().copy(bolusSuggestionStep = step))
-                                    }
-                                }
-                            },
-                            label = { Text("${com.mohgwatch.phone.data.history.HistoryCsv.decimal(step, 1)} j") },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = RoundedCornerShape(16.dp),

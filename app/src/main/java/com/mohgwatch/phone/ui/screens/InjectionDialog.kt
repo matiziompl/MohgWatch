@@ -48,7 +48,8 @@ internal fun pastDates(today: LocalDate) = object : SelectableDates {
     override fun isSelectableYear(year: Int) = year <= today.year
 }
 
-private enum class Picker { DATE, TIME }
+/** [DATE_THEN_TIME] is the field tap; the icons pick only the date or only the time. */
+private enum class Picker { DATE, TIME, DATE_THEN_TIME, MULTIPLIER }
 
 /** Per-meal multipliers from Settings → Doses ("Dzisiejsze dawki"); the snack has none. */
 internal fun com.mohgwatch.core.model.UserSettings.mealMultipliers(): Map<MealType, String> = mapOf(
@@ -63,6 +64,7 @@ fun InjectionDialog(
     initial: InjectionDraft,
     step: Float,
     mealMultipliers: Map<MealType, String>,
+    multiplierWheel: Boolean,
     onDismiss: () -> Unit,
     onSave: (Injection) -> Unit
 ) {
@@ -100,7 +102,7 @@ fun InjectionDialog(
             ) {
                 InjectionForm.fields(draft.type).forEach { field ->
                     when (field) {
-                        InjectionField.TIME -> DateTimeField(draft.timestamp, errors[field]) { picker = Picker.DATE }
+                        InjectionField.TIME -> DateTimeField(draft.timestamp, errors[field], onPick = { picker = it })
                         InjectionField.MEAL -> MealField(draft.meal) { meal ->
                             update(field) { InjectionForm.withMeal(it, meal, mealMultipliers) }
                             errors = errors - InjectionField.MULTIPLIER
@@ -111,7 +113,10 @@ fun InjectionDialog(
                         InjectionField.INSULIN -> InsulinField(draft.insulin, hint, step, errors[field],
                             onAccept = { suggestion -> update(field) { InjectionForm.accept(it, suggestion) } },
                             onChange = { text -> update(field) { it.copy(insulin = text) } })
-                        InjectionField.MULTIPLIER -> NumberField(draft.multiplier, tr("Aktualny mnożnik", "Current multiplier"), null, errors[field], field) {
+                        InjectionField.MULTIPLIER -> if (multiplierWheel) {
+                            TapField(draft.multiplier, tr("Aktualny mnożnik", "Current multiplier"),
+                                errors[field]?.let { errorText(field, it) }) { picker = Picker.MULTIPLIER }
+                        } else NumberField(draft.multiplier, tr("Aktualny mnożnik", "Current multiplier"), null, errors[field], field) {
                             text -> update(field) { it.copy(multiplier = text) }
                         }
                         InjectionField.NOTE -> OutlinedTextField(
@@ -138,7 +143,8 @@ fun InjectionDialog(
     }
 
     when (picker) {
-        Picker.DATE -> {
+        Picker.DATE, Picker.DATE_THEN_TIME -> {
+            val then = if (picker == Picker.DATE_THEN_TIME) Picker.TIME else null
             val today = LocalDate.now(zone)
             val local = Instant.ofEpochMilli(draft.timestamp).atZone(zone)
             val state = rememberDatePickerState(initialSelectedDateMillis = pickerMillis(local.toLocalDate()),
@@ -153,8 +159,8 @@ fun InjectionDialog(
                                 it.copy(timestamp = ZonedDateTime.of(date, local.toLocalTime(), zone).toInstant().toEpochMilli())
                             }
                         }
-                        picker = Picker.TIME
-                    }) { Text(tr("Dalej", "Next")) }
+                        picker = then
+                    }) { Text(if (then != null) tr("Dalej", "Next") else "OK") }
                 },
                 dismissButton = { TextButton(onClick = { picker = null }) { Text(tr("Anuluj", "Cancel")) } }
             ) { DatePicker(state) }
@@ -168,25 +174,54 @@ fun InjectionDialog(
                 }
             }
         }
+        Picker.MULTIPLIER -> MultiplierWheelDialog(draft.multiplier, onDismiss = { picker = null }) { value ->
+            picker = null
+            update(InjectionField.MULTIPLIER) { it.copy(multiplier = value) }
+        }
         null -> Unit
     }
 }
 
 @Composable
-private fun DateTimeField(timestamp: Long, error: FieldError?, onPick: () -> Unit) {
+private fun DateTimeField(timestamp: Long, error: FieldError?, onPick: (Picker) -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     LaunchedEffect(interaction) {
-        interaction.interactions.collect { if (it is PressInteraction.Release) onPick() }
+        interaction.interactions.collect { if (it is PressInteraction.Release) onPick(Picker.DATE_THEN_TIME) }
     }
     OutlinedTextField(
         value = Instant.ofEpochMilli(timestamp).atZone(zone).format(fullDateTime),
         onValueChange = {},
         readOnly = true,
         label = { Text(tr("Data i godzina", "Date and time")) },
-        trailingIcon = { IconButton(onClick = onPick) { Icon(Icons.Filled.Event, tr("Wybierz datę", "Pick date")) } },
+        trailingIcon = {
+            Row {
+                IconButton(onClick = { onPick(Picker.TIME) }) { Icon(Icons.Filled.Schedule, tr("Wybierz godzinę", "Pick time")) }
+                IconButton(onClick = { onPick(Picker.DATE) }) { Icon(Icons.Filled.Event, tr("Wybierz datę", "Pick date")) }
+            }
+        },
         isError = error != null,
         supportingText = error?.let { { Text(errorText(InjectionField.TIME, it)) } },
         interactionSource = interaction,
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+/** Read-only field that opens a picker when tapped. */
+@Composable
+private fun TapField(value: String, label: String, error: String?, onTap: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    LaunchedEffect(interaction) {
+        interaction.interactions.collect { if (it is PressInteraction.Release) onTap() }
+    }
+    OutlinedTextField(
+        value = value,
+        onValueChange = {},
+        readOnly = true,
+        label = { Text(label) },
+        isError = error != null,
+        supportingText = error?.let { { Text(it) } },
+        interactionSource = interaction,
+        singleLine = true,
         modifier = Modifier.fillMaxWidth()
     )
 }

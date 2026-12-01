@@ -3,6 +3,7 @@ package com.mohgwatch.phone.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -19,6 +20,7 @@ fun FullScreenDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val brush = LocalAppBackgroundBrush.current
         val background = if (brush != null) Modifier.background(brush) else Modifier.background(MaterialTheme.colorScheme.background)
-        Box(Modifier.fillMaxSize().then(background)) { content() }
+        // The window reaches under the gesture/navigation bar (edge-to-edge), so bottom buttons need its inset.
+        Box(Modifier.fillMaxSize().then(background).navigationBarsPadding()) { content() }
     }
 }

@@ -87,6 +87,10 @@ interface HistoryDao {
 
     @Query("SELECT multiplier FROM injections WHERE type = 'BOLUS' AND multiplier IS NOT NULL ORDER BY timestamp DESC, id DESC LIMIT 1")
     suspend fun lastMultiplier(): Double?
+
+    /** Last breakfast, lunch or dinner; snacks do not move the meal cycle. */
+    @Query("SELECT meal FROM injections WHERE type = 'BOLUS' AND meal IN ('BREAKFAST', 'LUNCH', 'DINNER') ORDER BY timestamp DESC, id DESC LIMIT 1")
+    suspend fun lastMainMeal(): String?
 }
 
 /**
