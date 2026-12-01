@@ -87,6 +87,7 @@ fun InjectionJournalDialog(settings: UserSettings, onDismiss: () -> Unit) {
             initial = draft,
             step = settings.bolusSuggestionStep,
             mealMultipliers = settings.mealMultipliers(),
+            multiplierWheel = settings.multiplierWheel,
             onDismiss = { editing = null },
             onSave = { injection ->
                 editing = null

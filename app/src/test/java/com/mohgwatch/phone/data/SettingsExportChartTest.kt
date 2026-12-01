@@ -1,0 +1,35 @@
+package com.mohgwatch.phone.data
+
+import com.mohgwatch.core.model.ChartOverlayMode
+import com.mohgwatch.core.model.UserSettings
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SettingsExportChartTest {
+    private fun document(fields: String) = """{"schemaVersion":1,"exportedAt":"2026-12-01T00:00:00Z","settings":{$fields}}"""
+
+    @Test fun `an older export gets the chart and multiplier defaults`() {
+        val settings = SettingsExport.fromJson(document(""""lowThreshold":70.0"""))
+        assertEquals(ChartOverlayMode.ON_HOLD, settings.chartInjectionLines)
+        assertFalse(settings.chartInjectionTimeAlways)
+        assertTrue(settings.chartScrubEnabled)
+        assertEquals(100, settings.chartGridBaseMgDl)
+        assertEquals(50, settings.chartGridStepMgDl)
+        assertTrue(settings.multiplierWheel)
+    }
+
+    @Test fun `chart settings survive an export round trip`() {
+        val settings = UserSettings(chartInjectionLines = ChartOverlayMode.ALWAYS, chartInjectionTimeAlways = true,
+            chartScrubEnabled = false, chartGridBaseMgDl = 120, chartGridStepMgDl = 40, multiplierWheel = false)
+        assertEquals(settings, SettingsExport.fromJson(SettingsExport.toJson(settings, 0L)))
+    }
+
+    @Test fun `out of range grid values are rejected`() {
+        listOf(""""chartGridBaseMgDl":10""", """"chartGridStepMgDl":0""", """"chartGridStepMgDl":500""").forEach {
+            assertThrows(IllegalArgumentException::class.java) { SettingsExport.fromJson(document(it)) }
+        }
+    }
+}

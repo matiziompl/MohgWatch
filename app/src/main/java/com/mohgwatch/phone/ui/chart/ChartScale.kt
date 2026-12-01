@@ -34,6 +34,24 @@ data class ChartScale(val fromMillis: Long, val toMillis: Long, val minMgDl: Flo
             else -> GlucoseBand.NORMAL
         }
 
+        /** Horizontal guides at base, base + step, … that fall inside [min]..[max] mg/dL. */
+        fun gridLines(base: Int, step: Int, min: Float, max: Float): List<Float> =
+            generateSequence(base.toFloat()) { it + step.coerceAtLeast(1) }.takeWhile { it <= max }.filter { it >= min }.toList()
+
+        /** Index of the timestamp closest to [target] in an ascending list. */
+        fun nearestIndex(timestamps: List<Long>, target: Long): Int? {
+            if (timestamps.isEmpty()) return null
+            val found = timestamps.binarySearch(target)
+            if (found >= 0) return found
+            val after = -found - 1
+            return when {
+                after == 0 -> 0
+                after == timestamps.size -> timestamps.lastIndex
+                target - timestamps[after - 1] <= timestamps[after] - target -> after - 1
+                else -> after
+            }
+        }
+
         /** Full local hours inside the window, every [stepHours]. */
         fun hourTicks(fromMillis: Long, toMillis: Long, zone: ZoneId, stepHours: Int): List<Long> {
             var tick = Instant.ofEpochMilli(fromMillis).atZone(zone).truncatedTo(ChronoUnit.HOURS)

@@ -34,12 +34,14 @@ fun SettingsScreen(onNavigate: (Screen) -> Unit) {
     SettingsMenu(tr("Ustawienia", "Settings"), listOf(
         MenuGroup(tr("Cukrzyca", "Diabetes"), listOf(
             MenuDestination(Screen.SettingsDiabetes, tr("Glukoza i progi", "Glucose and thresholds"), tr("Jednostka i progi alarmowe", "Unit and alarm thresholds"), Icons.Filled.WaterDrop),
-            MenuDestination(Screen.SettingsDoses, tr("Dawki i miejsca wkłuć", "Doses and injection sites"), tr("Dzisiejsze dawki i sugerowane miejsca", "Today's doses and suggested sites"), Icons.Filled.MedicalServices))),
+            MenuDestination(Screen.SettingsDoses, tr("Dawki i miejsca wkłuć", "Doses and injection sites"), tr("Dzisiejsze dawki i sugerowane miejsca", "Today's doses and suggested sites"), Icons.Filled.MedicalServices),
+            MenuDestination(Screen.SettingsInjections, tr("Wstrzyknięcia", "Injections"), tr("Wybór mnożnika, podpowiedź bolusa i posiłek", "Multiplier input, bolus hint and meal"), Icons.Filled.Vaccines))),
         MenuGroup(tr("Działanie w tle", "Background"), listOf(
             MenuDestination(Screen.SettingsSync, tr("Synchronizacja i bateria", "Sync and battery"), tr("Interwał, gotowość na noc i uprawnienia Androida", "Interval, night readiness and Android permissions"), Icons.Filled.Sync))),
         MenuGroup(tr("Wygląd", "Appearance"), listOf(
             MenuDestination(Screen.SettingsTheme, tr("Telefon", "Phone"), tr("Język, motyw i kolory", "Language, theme and colors"), Icons.Filled.Palette),
             MenuDestination(Screen.SettingsWidgets, tr("Widżety", "Widgets"), tr("Kolory widżetów i wartości glukozy", "Widget and glucose colors"), Icons.Filled.Widgets),
+            MenuDestination(Screen.SettingsHome, tr("Karta Główna", "Home tab"), tr("Zakładka, wykres, linie wstrzyknięć i pomocnicze", "Tab, chart, injection and guide lines"), Icons.Filled.Home),
             MenuDestination(Screen.SettingsStatus, tr("Status", "Status"), tr("Nagłówek i przyciski ekranu Status", "Status screen header and buttons"), Icons.Filled.Dashboard),
             MenuDestination(Screen.SettingsOngoingNotification, tr("Stałe powiadomienie", "Ongoing notification"), tr("Odczyt w tytule, delta, zegarek i wykres", "Reading as title, delta, watch and chart"), Icons.Filled.NotificationsActive))),
         MenuGroup(tr("Konto", "Account"), listOf(

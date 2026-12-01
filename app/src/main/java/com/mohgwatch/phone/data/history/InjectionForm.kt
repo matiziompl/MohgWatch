@@ -100,6 +100,23 @@ object InjectionForm {
         return draft.copy(meal = meal, multiplier = multiplier)
     }
 
+    /** Default meal of a new bolus: the main meal after the last logged one (snacks are skipped by the query). */
+    fun nextMeal(last: MealType?): MealType? = when (last) {
+        MealType.BREAKFAST -> MealType.LUNCH
+        MealType.LUNCH -> MealType.DINNER
+        MealType.DINNER -> MealType.BREAKFAST
+        MealType.SNACK, null -> null
+    }
+
+    /** Multiplier wheel values 10,0 … 0,1, largest on top. */
+    val MULTIPLIER_WHEEL: List<String> = (100 downTo 1).map { BigDecimal(it).movePointLeft(1).toPlainString().replace('.', ',') }
+
+    /** Wheel position for typed text, rounded to 0,1 and clamped; 1,0 when the text is not a number. */
+    fun wheelIndex(text: String): Int {
+        val tenths = parseDecimal(text)?.let { BigDecimal.valueOf(it).movePointRight(1).setScale(0, RoundingMode.HALF_UP).toInt() } ?: 10
+        return 100 - tenths.coerceIn(1, 100)
+    }
+
     /** The only way a hint becomes a value: an explicit "Use" by the user. */
     fun accept(draft: InjectionDraft, suggestion: BolusSuggestion): InjectionDraft =
         draft.copy(insulin = HistoryCsv.decimal(suggestion.units, 2))
