@@ -57,6 +57,7 @@ internal object SettingsExport {
             require(chartGridBaseMgDl in UserSettings.CHART_GRID_BASE_RANGE && chartGridStepMgDl in UserSettings.CHART_GRID_STEP_RANGE) {
                 "Invalid chart grid"
             }
+            require(homeChartRange in UserSettings.HOME_CHART_RANGES) { "Invalid home chart range" }
             val time = Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]")
             require(time.matches(nightStartTime) && time.matches(nightEndTime))
         }

@@ -101,6 +101,7 @@ class SettingsStore(private val context: Context) {
         val CHART_GRID_BASE = intPreferencesKey("chart_grid_base")
         val CHART_GRID_STEP = intPreferencesKey("chart_grid_step")
         val MULTIPLIER_WHEEL = booleanPreferencesKey("multiplier_wheel")
+        val HOME_CHART_RANGE = intPreferencesKey("home_chart_range")
     }
 
     private fun <T> allowed(value: T?, options: List<T>, default: T): T = value?.takeIf { it in options } ?: default
@@ -200,7 +201,8 @@ class SettingsStore(private val context: Context) {
             chartScrubEnabled = prefs[Keys.CHART_SCRUB_ENABLED] ?: true,
             chartGridBaseMgDl = (prefs[Keys.CHART_GRID_BASE] ?: 100).coerceIn(UserSettings.CHART_GRID_BASE_RANGE),
             chartGridStepMgDl = (prefs[Keys.CHART_GRID_STEP] ?: 50).coerceIn(UserSettings.CHART_GRID_STEP_RANGE),
-            multiplierWheel = prefs[Keys.MULTIPLIER_WHEEL] ?: true
+            multiplierWheel = prefs[Keys.MULTIPLIER_WHEEL] ?: true,
+            homeChartRange = allowed(prefs[Keys.HOME_CHART_RANGE], UserSettings.HOME_CHART_RANGES, 12)
         )
     }
 
@@ -289,6 +291,7 @@ class SettingsStore(private val context: Context) {
             prefs[Keys.CHART_GRID_BASE] = settings.chartGridBaseMgDl.coerceIn(UserSettings.CHART_GRID_BASE_RANGE)
             prefs[Keys.CHART_GRID_STEP] = settings.chartGridStepMgDl.coerceIn(UserSettings.CHART_GRID_STEP_RANGE)
             prefs[Keys.MULTIPLIER_WHEEL] = settings.multiplierWheel
+            prefs[Keys.HOME_CHART_RANGE] = allowed(settings.homeChartRange, UserSettings.HOME_CHART_RANGES, 12)
         }
     }
 }

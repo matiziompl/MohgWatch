@@ -196,6 +196,9 @@ fun SettingsDiabetesScreen(onBack: () -> Unit, section: DiabetesSettingsSection 
                         }
                     }
 
+                    /** Meal multiplier being picked on the wheel; the night dose is in units and is always typed. */
+                    var wheelFor by remember { mutableStateOf<DoseField?>(null) }
+
                     fun saveDose(field: DoseField, input: DoseInputState) {
                         val raw = input.text ?: return
                         scope.launch {
@@ -208,50 +211,62 @@ fun SettingsDiabetesScreen(onBack: () -> Unit, section: DiabetesSettingsSection 
                     }
 
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedTextField(
-                            value = breakfast.text.orEmpty(),
-                            onValueChange = {
-                                breakfast = breakfast.edit(it)
-                                saveDose(DoseField.BREAKFAST, breakfast)
-                            },
-                            enabled = breakfast.text != null,
-                            label = { Text("Śniadanie") },
-                            placeholder = { Text("1,1") },
-                            suffix = { Text("j") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = lunch.text.orEmpty(),
-                            onValueChange = {
-                                lunch = lunch.edit(it)
-                                saveDose(DoseField.LUNCH, lunch)
-                            },
-                            enabled = lunch.text != null,
-                            label = { Text("Obiad") },
-                            placeholder = { Text("1,2") },
-                            suffix = { Text("j") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
+                        if (settings.multiplierWheel) {
+                            TapField(breakfast.text.orEmpty(), "Śniadanie", null, Modifier.weight(1f)) { wheelFor = DoseField.BREAKFAST }
+                        } else {
+                            OutlinedTextField(
+                                value = breakfast.text.orEmpty(),
+                                onValueChange = {
+                                    breakfast = breakfast.edit(it)
+                                    saveDose(DoseField.BREAKFAST, breakfast)
+                                },
+                                enabled = breakfast.text != null,
+                                label = { Text("Śniadanie") },
+                                placeholder = { Text("1,1") },
+                                suffix = { Text("j") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        if (settings.multiplierWheel) {
+                            TapField(lunch.text.orEmpty(), "Obiad", null, Modifier.weight(1f)) { wheelFor = DoseField.LUNCH }
+                        } else {
+                            OutlinedTextField(
+                                value = lunch.text.orEmpty(),
+                                onValueChange = {
+                                    lunch = lunch.edit(it)
+                                    saveDose(DoseField.LUNCH, lunch)
+                                },
+                                enabled = lunch.text != null,
+                                label = { Text("Obiad") },
+                                placeholder = { Text("1,2") },
+                                suffix = { Text("j") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
 
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedTextField(
-                            value = dinner.text.orEmpty(),
-                            onValueChange = {
-                                dinner = dinner.edit(it)
-                                saveDose(DoseField.DINNER, dinner)
-                            },
-                            enabled = dinner.text != null,
-                            label = { Text("Kolacja") },
-                            placeholder = { Text("1,3") },
-                            suffix = { Text("j") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
+                        if (settings.multiplierWheel) {
+                            TapField(dinner.text.orEmpty(), "Kolacja", null, Modifier.weight(1f)) { wheelFor = DoseField.DINNER }
+                        } else {
+                            OutlinedTextField(
+                                value = dinner.text.orEmpty(),
+                                onValueChange = {
+                                    dinner = dinner.edit(it)
+                                    saveDose(DoseField.DINNER, dinner)
+                                },
+                                enabled = dinner.text != null,
+                                label = { Text("Kolacja") },
+                                placeholder = { Text("1,3") },
+                                suffix = { Text("j") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                         OutlinedTextField(
                             value = night.text.orEmpty(),
                             onValueChange = {
@@ -265,6 +280,31 @@ fun SettingsDiabetesScreen(onBack: () -> Unit, section: DiabetesSettingsSection 
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
+                    }
+                    wheelFor?.let { field ->
+                        val current = when (field) {
+                            DoseField.BREAKFAST -> breakfast
+                            DoseField.LUNCH -> lunch
+                            DoseField.DINNER -> dinner
+                            DoseField.NIGHT -> night
+                        }
+                        val title = when (field) {
+                            DoseField.BREAKFAST -> "Mnożnik: śniadanie"
+                            DoseField.LUNCH -> "Mnożnik: obiad"
+                            DoseField.DINNER -> "Mnożnik: kolacja"
+                            DoseField.NIGHT -> "Na noc"
+                        }
+                        MultiplierWheelDialog(current.text.orEmpty(), onDismiss = { wheelFor = null }, title = title) { value ->
+                            wheelFor = null
+                            val updated = current.edit(value)
+                            when (field) {
+                                DoseField.BREAKFAST -> breakfast = updated
+                                DoseField.LUNCH -> lunch = updated
+                                DoseField.DINNER -> dinner = updated
+                                DoseField.NIGHT -> night = updated
+                            }
+                            saveDose(field, updated)
+                        }
                     }
                 }
             }

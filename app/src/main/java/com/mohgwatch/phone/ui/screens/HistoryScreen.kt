@@ -90,8 +90,10 @@ fun HistoryScreen() {
     val dao = remember { HistoryDatabase.get(context).dao() }
     val settings by remember { SettingsStore(context).settingsFlow }.collectAsState(initial = UserSettings())
 
+    /** Range picked with the chips; until then the default from Settings → Home tab. */
+    var chosenRange by rememberSaveable { mutableStateOf<Int?>(null) }
     /** 6, 12 or 24 hours back from [endMillis], or [DAY_RANGE] for the whole [day]. */
-    var range by rememberSaveable { mutableIntStateOf(12) }
+    val range = chosenRange ?: settings.homeChartRange
     /** null follows the current time; otherwise the window ends at this instant. */
     var endMillis by rememberSaveable { mutableStateOf<Long?>(null) }
     var day by rememberSaveable { mutableStateOf(LocalDate.now(historyZone)) }
@@ -172,7 +174,7 @@ fun HistoryScreen() {
                     onClick = {
                         // Leaving "Doba" keeps looking at the same day.
                         if (dayMode) endMillis = if (day >= today) null else dayBounds(day).second
-                        range = option
+                        chosenRange = option
                     },
                     label = { RangeLabel("$option h") },
                     modifier = Modifier.weight(1f)
@@ -182,7 +184,7 @@ fun HistoryScreen() {
                 selected = dayMode,
                 onClick = {
                     if (!dayMode) day = Instant.ofEpochMilli(end - 1).atZone(historyZone).toLocalDate()
-                    range = DAY_RANGE
+                    chosenRange = DAY_RANGE
                 },
                 label = { RangeLabel(tr("Doba", "Day")) },
                 modifier = Modifier.weight(1f)

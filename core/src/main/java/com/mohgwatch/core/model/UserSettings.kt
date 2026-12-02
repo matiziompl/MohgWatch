@@ -151,7 +151,9 @@ data class UserSettings(
     val chartGridBaseMgDl: Int = 100,
     val chartGridStepMgDl: Int = 50,
     /** Injection form: the multiplier is picked on a scroll wheel instead of typed. */
-    val multiplierWheel: Boolean = true
+    val multiplierWheel: Boolean = true,
+    /** Range the Home chart opens with: 6, 12 or 24 h back, or 0 for the whole calendar day. */
+    val homeChartRange: Int = 12
 ) {
     val activeStaleDataMinutes: Int
         get() = (if (dataSource == DataSource.XDRIP) xdripStaleDataMinutes else staleDataMinutes).coerceIn(1, 60)
@@ -167,6 +169,8 @@ data class UserSettings(
         val NOTIFICATION_CHART_HOURS = listOf(1, 3, 6)
         val CHART_GRID_BASE_RANGE = 40..400
         val CHART_GRID_STEP_RANGE = 10..200
+        /** 0 is "Doba": one calendar day 00:00–24:00. */
+        val HOME_CHART_RANGES = listOf(6, 12, 24, 0)
     }
 
 

@@ -7,6 +7,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.mohgwatch.core.model.ChartOverlayMode
 import com.mohgwatch.core.model.UserSettings
@@ -43,6 +44,24 @@ fun SettingsHomeScreen(onBack: () -> Unit) {
         }
         SettingsCard(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(tr("Wykres", "Chart"), style = MaterialTheme.typography.titleMedium)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(tr("Domyślny zakres", "Default range"), style = MaterialTheme.typography.bodyLarge)
+                Text(tr("Z tym zakresem otwiera się wykres; przyciski pod wykresem zmieniają go tylko do zamknięcia aplikacji.",
+                    "The chart opens with this range; the buttons under the chart change it only until the app is closed."),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    UserSettings.HOME_CHART_RANGES.forEach { option ->
+                        FilterChip(
+                            selected = settings.homeChartRange == option,
+                            enabled = ready,
+                            onClick = { save { it.copy(homeChartRange = option) } },
+                            label = { Text(if (option == 0) tr("Doba", "Day") else "$option h", Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.Center, maxLines = 1) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
             Toggle(tr("Odczyt po przytrzymaniu", "Reading on hold"),
                 tr("Przytrzymaj wykres i przesuwaj palcem: pionowa kreska pokaże wartość i godzinę najbliższego pomiaru.",
                     "Hold the chart and drag: a vertical line shows the value and time of the nearest reading."),
