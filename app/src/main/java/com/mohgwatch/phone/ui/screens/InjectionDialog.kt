@@ -130,14 +130,15 @@ fun InjectionDialog(
                         )
                     }
                 }
-            }
-            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                TextButton(onClick = onDismiss) { Text(tr("Anuluj", "Cancel")) }
-                Button(onClick = {
-                    val result = InjectionForm.validate(draft, System.currentTimeMillis())
-                    errors = result.errors
-                    result.injection?.let(onSave)
-                }) { Text(tr("Zapisz", "Save")) }
+                // Right under the last field, scrolling with the form, so the system bars can never cover it.
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                    TextButton(onClick = onDismiss) { Text(tr("Anuluj", "Cancel")) }
+                    Button(onClick = {
+                        val result = InjectionForm.validate(draft, System.currentTimeMillis())
+                        errors = result.errors
+                        result.injection?.let(onSave)
+                    }) { Text(tr("Zapisz", "Save")) }
+                }
             }
         }
     }
@@ -208,7 +209,7 @@ private fun DateTimeField(timestamp: Long, error: FieldError?, onPick: (Picker) 
 
 /** Read-only field that opens a picker when tapped. */
 @Composable
-private fun TapField(value: String, label: String, error: String?, onTap: () -> Unit) {
+internal fun TapField(value: String, label: String, error: String?, modifier: Modifier = Modifier.fillMaxWidth(), onTap: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     LaunchedEffect(interaction) {
         interaction.interactions.collect { if (it is PressInteraction.Release) onTap() }
@@ -222,7 +223,7 @@ private fun TapField(value: String, label: String, error: String?, onTap: () -> 
         supportingText = error?.let { { Text(it) } },
         interactionSource = interaction,
         singleLine = true,
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier
     )
 }
 

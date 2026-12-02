@@ -19,16 +19,17 @@ class SettingsExportChartTest {
         assertEquals(100, settings.chartGridBaseMgDl)
         assertEquals(50, settings.chartGridStepMgDl)
         assertTrue(settings.multiplierWheel)
+        assertEquals(12, settings.homeChartRange)
     }
 
     @Test fun `chart settings survive an export round trip`() {
         val settings = UserSettings(chartInjectionLines = ChartOverlayMode.ALWAYS, chartInjectionTimeAlways = true,
-            chartScrubEnabled = false, chartGridBaseMgDl = 120, chartGridStepMgDl = 40, multiplierWheel = false)
+            chartScrubEnabled = false, chartGridBaseMgDl = 120, chartGridStepMgDl = 40, multiplierWheel = false, homeChartRange = 0)
         assertEquals(settings, SettingsExport.fromJson(SettingsExport.toJson(settings, 0L)))
     }
 
     @Test fun `out of range grid values are rejected`() {
-        listOf(""""chartGridBaseMgDl":10""", """"chartGridStepMgDl":0""", """"chartGridStepMgDl":500""").forEach {
+        listOf(""""chartGridBaseMgDl":10""", """"chartGridStepMgDl":0""", """"chartGridStepMgDl":500""", """"homeChartRange":48""").forEach {
             assertThrows(IllegalArgumentException::class.java) { SettingsExport.fromJson(document(it)) }
         }
     }

@@ -33,7 +33,7 @@ private const val VISIBLE_ITEMS = 5
  * Tapping the middle value picks it; tapping another one scrolls it to the middle; outside the dialog cancels.
  */
 @Composable
-internal fun MultiplierWheelDialog(current: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+internal fun MultiplierWheelDialog(current: String, onDismiss: () -> Unit, title: String? = null, onPick: (String) -> Unit) {
     val values = InjectionForm.MULTIPLIER_WHEEL
     val state = rememberLazyListState(initialFirstVisibleItemIndex = InjectionForm.wheelIndex(current))
     val scope = rememberCoroutineScope()
@@ -49,7 +49,7 @@ internal fun MultiplierWheelDialog(current: String, onDismiss: () -> Unit, onPic
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp) {
             Column(Modifier.padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(tr("Aktualny mnożnik", "Current multiplier"), style = MaterialTheme.typography.titleMedium)
+                Text(title ?: tr("Aktualny mnożnik", "Current multiplier"), style = MaterialTheme.typography.titleMedium)
                 Box(Modifier.padding(vertical = 12.dp).width(220.dp).height(ITEM_HEIGHT * VISIBLE_ITEMS)) {
                     Box(
                         Modifier.align(Alignment.Center).fillMaxWidth().height(ITEM_HEIGHT).padding(horizontal = 24.dp)
