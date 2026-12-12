@@ -274,6 +274,10 @@ fun SettingsAccountScreen(onBack: () -> Unit, onNavigateToLogin: () -> Unit) {
                         XDripInstructions()
                     }
                 }
+                Spacer(modifier = Modifier.height(16.dp))
+                settings?.let { current ->
+                    XDripSensorCard(current) { change -> scope.launch { settingsStore.saveSettings(change(settingsStore.getSettings())) } }
+                }
             }
             Spacer(modifier = Modifier.height(16.dp))
             SettingsCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {

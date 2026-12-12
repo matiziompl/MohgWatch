@@ -49,7 +49,7 @@ internal fun pastDates(today: LocalDate) = object : SelectableDates {
 }
 
 /** [DATE_THEN_TIME] is the field tap; the icons pick only the date or only the time. */
-private enum class Picker { DATE, TIME, DATE_THEN_TIME, MULTIPLIER }
+private enum class Picker { DATE, TIME, DATE_THEN_TIME, MULTIPLIER, INSULIN }
 
 /** Per-meal multipliers from Settings → Doses ("Dzisiejsze dawki"); the snack has none. */
 internal fun com.mohgwatch.core.model.UserSettings.mealMultipliers(): Map<MealType, String> = mapOf(
@@ -65,6 +65,9 @@ fun InjectionDialog(
     step: Float,
     mealMultipliers: Map<MealType, String>,
     multiplierWheel: Boolean,
+    insulinWheel: Boolean,
+    /** Settings → Doses "Na noc" (units), where the insulin wheel starts for a night injection. */
+    nightDose: String,
     onDismiss: () -> Unit,
     onSave: (Injection) -> Unit
 ) {
@@ -111,6 +114,7 @@ fun InjectionDialog(
                             text -> update(field) { it.copy(carbs = text) }
                         }
                         InjectionField.INSULIN -> InsulinField(draft.insulin, hint, step, errors[field],
+                            onOpenWheel = if (insulinWheel) { { picker = Picker.INSULIN } } else null,
                             onAccept = { suggestion -> update(field) { InjectionForm.accept(it, suggestion) } },
                             onChange = { text -> update(field) { it.copy(insulin = text) } })
                         InjectionField.MULTIPLIER -> if (multiplierWheel) {
@@ -173,6 +177,18 @@ fun InjectionDialog(
                 update(InjectionField.TIME) {
                     it.copy(timestamp = local.withHour(hour).withMinute(minute).withSecond(0).withNano(0).toInstant().toEpochMilli())
                 }
+            }
+        }
+        Picker.INSULIN -> {
+            val penStep = step.toString().toDouble()
+            val values = remember(penStep) { InjectionForm.stepValues(penStep, InjectionForm.INSULIN_RANGE.endInclusive) }
+            val start = InjectionForm.parseDecimal(draft.insulin) ?: hint?.units
+                ?: InjectionForm.parseDecimal(DoseInputFormatter.editingText(nightDose)).takeIf { draft.type == InjectionType.NIGHT } ?: 1.0
+            WheelDialog(tr("Insulina", "Insulin"),
+                listOf(WheelSpec(values, InjectionForm.wheelIndex(penStep, InjectionForm.INSULIN_RANGE.endInclusive, start), tr("j", "u"))),
+                onDismiss = { picker = null }) { picked ->
+                picker = null
+                update(InjectionField.INSULIN) { it.copy(insulin = values[picked[0]]) }
             }
         }
         Picker.MULTIPLIER -> MultiplierWheelDialog(draft.multiplier, onDismiss = { picker = null }) { value ->
@@ -284,9 +300,16 @@ private fun InsulinField(
     hint: BolusSuggestion?,
     step: Float,
     error: FieldError?,
+    /** Non-null: the field is read-only and a tap opens the insulin wheel. */
+    onOpenWheel: (() -> Unit)?,
     onAccept: (BolusSuggestion) -> Unit,
     onChange: (String) -> Unit
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val openWheel by rememberUpdatedState(onOpenWheel)
+    LaunchedEffect(interaction) {
+        interaction.interactions.collect { if (it is PressInteraction.Release) openWheel?.invoke() }
+    }
     val unit = tr("j", "u")
     // The hint is offered only while the field is empty.
     val offered = hint?.takeIf { value.isBlank() }
@@ -306,6 +329,8 @@ private fun InsulinField(
                 else -> null
             },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            readOnly = onOpenWheel != null,
+            interactionSource = interaction,
             singleLine = true,
             modifier = Modifier.weight(1f)
         )
@@ -344,7 +369,7 @@ private fun errorText(field: InjectionField, error: FieldError): String = when (
 /** 24-hour dial like the alarm clock, with a keyboard toggle. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TimePickDialog(hour: Int, minute: Int, onDismiss: () -> Unit, onConfirm: (Int, Int) -> Unit) {
+internal fun TimePickDialog(hour: Int, minute: Int, onDismiss: () -> Unit, onConfirm: (Int, Int) -> Unit) {
     val state = rememberTimePickerState(initialHour = hour, initialMinute = minute, is24Hour = true)
     var keyboard by remember { mutableStateOf(false) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {

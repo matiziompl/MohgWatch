@@ -1,6 +1,7 @@
 package com.mohgwatch.phone.ui.screens
 
 import androidx.compose.foundation.Canvas
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.mohgwatch.core.model.ChartOverlayMode
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.input.pointer.pointerInput
@@ -96,14 +97,24 @@ fun HistoryScreen() {
     val range = chosenRange ?: settings.homeChartRange
     /** null follows the current time; otherwise the window ends at this instant. */
     var endMillis by rememberSaveable { mutableStateOf<Long?>(null) }
-    var day by rememberSaveable { mutableStateOf(LocalDate.now(historyZone)) }
-    val now by produceState(System.currentTimeMillis()) {
+    /** null shows today; set by the arrows and the calendar in "Doba" mode. */
+    var dayOverride by rememberSaveable { mutableStateOf<LocalDate?>(null) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
         while (true) {
             delay(60_000L)
-            value = System.currentTimeMillis()
+            now = System.currentTimeMillis()
         }
     }
+    // Opening the app (or coming back to this tab) always shows the newest data, not a remembered past window.
+    LifecycleStartEffect(Unit) {
+        now = System.currentTimeMillis()
+        dayOverride = null
+        endMillis = null
+        onStopOrDispose { }
+    }
     val today = Instant.ofEpochMilli(now).atZone(historyZone).toLocalDate()
+    val day = dayOverride ?: today
     val dayMode = range == DAY_RANGE
     val (start, end) = if (dayMode) dayBounds(day) else (endMillis ?: now).let { it - range * HOUR_MS to it }
     val source = SourceCode.of(settings.dataSource)
@@ -129,8 +140,9 @@ fun HistoryScreen() {
                         scope.launch {
                             val draft = InjectionDraft(type = InjectionType.BOLUS, timestamp = System.currentTimeMillis(),
                                 multiplier = HistoryCsv.decimal(dao.lastMultiplier(), 2))
-                            val lastMeal = dao.lastMainMeal()?.let { name -> MealType.entries.firstOrNull { it.name == name } }
-                            adding = InjectionForm.withMeal(draft, InjectionForm.nextMeal(lastMeal), settings.mealMultipliers())
+                            val (type, meal) = InjectionForm.nextDefault(dao.lastCycleEntry(settings.mealCycleIncludesNight),
+                                settings.mealCycleIncludesNight)
+                            adding = InjectionForm.withMeal(draft.copy(type = type), meal, settings.mealMultipliers())
                         }
                     },
                     containerColor = MaterialTheme.colorScheme.tertiaryContainer,
@@ -146,7 +158,7 @@ fun HistoryScreen() {
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = {
-                if (dayMode) day = day.minusDays(1) else endMillis = end - range * HOUR_MS
+                if (dayMode) dayOverride = day.minusDays(1) else endMillis = end - range * HOUR_MS
             }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, tr("Wcześniej", "Earlier")) }
             TextButton(onClick = { pickingDay = true }, modifier = Modifier.weight(1f)) {
                 Text(if (dayMode) formatDay(day) else "${formatLocal(start, dayTime)} – ${formatLocal(end, dayTime)}", maxLines = 1)
@@ -154,12 +166,12 @@ fun HistoryScreen() {
             IconButton(
                 enabled = if (dayMode) day < today else endMillis != null,
                 onClick = {
-                    if (dayMode) day = day.plusDays(1)
+                    if (dayMode) dayOverride = day.plusDays(1).takeIf { it < today }
                     else endMillis = (end + range * HOUR_MS).takeIf { it < System.currentTimeMillis() }
                 }
             ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, tr("Później", "Later")) }
             if (if (dayMode) day != today else endMillis != null) {
-                TextButton(onClick = { if (dayMode) day = today else endMillis = null }) { Text(tr("Teraz", "Now")) }
+                TextButton(onClick = { if (dayMode) dayOverride = null else endMillis = null }) { Text(tr("Teraz", "Now")) }
             }
         }
 
@@ -183,7 +195,7 @@ fun HistoryScreen() {
             FilterChip(
                 selected = dayMode,
                 onClick = {
-                    if (!dayMode) day = Instant.ofEpochMilli(end - 1).atZone(historyZone).toLocalDate()
+                    if (!dayMode) dayOverride = Instant.ofEpochMilli(end - 1).atZone(historyZone).toLocalDate().takeIf { it < today }
                     chosenRange = DAY_RANGE
                 },
                 label = { RangeLabel(tr("Doba", "Day")) },
@@ -198,6 +210,8 @@ fun HistoryScreen() {
             step = settings.bolusSuggestionStep,
             mealMultipliers = settings.mealMultipliers(),
             multiplierWheel = settings.multiplierWheel,
+            insulinWheel = settings.insulinWheel,
+            nightDose = settings.doseNight,
             onDismiss = { adding = null },
             onSave = { injection ->
                 adding = null
@@ -219,7 +233,7 @@ fun HistoryScreen() {
                 TextButton(onClick = {
                     pickingDay = false
                     state.selectedDateMillis?.let { pickerDate(it) }?.let { picked ->
-                        if (dayMode) day = minOf(picked, today)
+                        if (dayMode) dayOverride = picked.takeIf { it < today }
                         else endMillis = if (picked >= today) null else dayBounds(picked).second
                     }
                 }) { Text("OK") }

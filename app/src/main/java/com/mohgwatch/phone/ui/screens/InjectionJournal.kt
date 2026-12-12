@@ -88,6 +88,8 @@ fun InjectionJournalDialog(settings: UserSettings, onDismiss: () -> Unit) {
             step = settings.bolusSuggestionStep,
             mealMultipliers = settings.mealMultipliers(),
             multiplierWheel = settings.multiplierWheel,
+            insulinWheel = settings.insulinWheel,
+            nightDose = settings.doseNight,
             onDismiss = { editing = null },
             onSave = { injection ->
                 editing = null

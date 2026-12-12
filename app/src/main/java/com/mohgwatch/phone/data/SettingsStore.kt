@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import com.mohgwatch.core.model.AppTheme
 import com.mohgwatch.core.model.ChartOverlayMode
+import com.mohgwatch.core.model.SensorLife
 import com.mohgwatch.core.model.DataSource
 import com.mohgwatch.core.model.SoundRepeat
 import com.mohgwatch.core.model.GlucoseUnit
@@ -102,6 +103,10 @@ class SettingsStore(private val context: Context) {
         val CHART_GRID_STEP = intPreferencesKey("chart_grid_step")
         val MULTIPLIER_WHEEL = booleanPreferencesKey("multiplier_wheel")
         val HOME_CHART_RANGE = intPreferencesKey("home_chart_range")
+        val INSULIN_WHEEL = booleanPreferencesKey("insulin_wheel")
+        val MEAL_CYCLE_INCLUDES_NIGHT = booleanPreferencesKey("meal_cycle_includes_night")
+        val XDRIP_SENSOR_START = longPreferencesKey("xdrip_sensor_start")
+        val XDRIP_SENSOR_LIFETIME_HOURS = intPreferencesKey("xdrip_sensor_lifetime_hours")
     }
 
     private fun <T> allowed(value: T?, options: List<T>, default: T): T = value?.takeIf { it in options } ?: default
@@ -202,7 +207,11 @@ class SettingsStore(private val context: Context) {
             chartGridBaseMgDl = (prefs[Keys.CHART_GRID_BASE] ?: 100).coerceIn(UserSettings.CHART_GRID_BASE_RANGE),
             chartGridStepMgDl = (prefs[Keys.CHART_GRID_STEP] ?: 50).coerceIn(UserSettings.CHART_GRID_STEP_RANGE),
             multiplierWheel = prefs[Keys.MULTIPLIER_WHEEL] ?: true,
-            homeChartRange = allowed(prefs[Keys.HOME_CHART_RANGE], UserSettings.HOME_CHART_RANGES, 12)
+            homeChartRange = allowed(prefs[Keys.HOME_CHART_RANGE], UserSettings.HOME_CHART_RANGES, 12),
+            insulinWheel = prefs[Keys.INSULIN_WHEEL] ?: true,
+            mealCycleIncludesNight = prefs[Keys.MEAL_CYCLE_INCLUDES_NIGHT] ?: false,
+            xdripSensorStartMillis = (prefs[Keys.XDRIP_SENSOR_START] ?: 0L).coerceAtLeast(0L),
+            xdripSensorLifetimeHours = (prefs[Keys.XDRIP_SENSOR_LIFETIME_HOURS] ?: 240).coerceIn(1, SensorLife.MAX_LIFETIME_HOURS)
         )
     }
 
@@ -292,6 +301,10 @@ class SettingsStore(private val context: Context) {
             prefs[Keys.CHART_GRID_STEP] = settings.chartGridStepMgDl.coerceIn(UserSettings.CHART_GRID_STEP_RANGE)
             prefs[Keys.MULTIPLIER_WHEEL] = settings.multiplierWheel
             prefs[Keys.HOME_CHART_RANGE] = allowed(settings.homeChartRange, UserSettings.HOME_CHART_RANGES, 12)
+            prefs[Keys.INSULIN_WHEEL] = settings.insulinWheel
+            prefs[Keys.MEAL_CYCLE_INCLUDES_NIGHT] = settings.mealCycleIncludesNight
+            prefs[Keys.XDRIP_SENSOR_START] = settings.xdripSensorStartMillis.coerceAtLeast(0L)
+            prefs[Keys.XDRIP_SENSOR_LIFETIME_HOURS] = settings.xdripSensorLifetimeHours.coerceIn(1, SensorLife.MAX_LIFETIME_HOURS)
         }
     }
 }

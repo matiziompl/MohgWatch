@@ -153,7 +153,15 @@ data class UserSettings(
     /** Injection form: the multiplier is picked on a scroll wheel instead of typed. */
     val multiplierWheel: Boolean = true,
     /** Range the Home chart opens with: 6, 12 or 24 h back, or 0 for the whole calendar day. */
-    val homeChartRange: Int = 12
+    val homeChartRange: Int = 12,
+    /** Injection form: insulin units are picked on a scroll wheel (pen step) instead of typed. */
+    val insulinWheel: Boolean = true,
+    /** The automatic injection cycle continues dinner → night → breakfast. */
+    val mealCycleIncludesNight: Boolean = false,
+    /** xDrip+ only: manually entered sensor start; 0 = not set. */
+    val xdripSensorStartMillis: Long = 0L,
+    /** xDrip+ only: sensor lifetime, 10 days (Dexcom G7) by default. */
+    val xdripSensorLifetimeHours: Int = 240
 ) {
     val activeStaleDataMinutes: Int
         get() = (if (dataSource == DataSource.XDRIP) xdripStaleDataMinutes else staleDataMinutes).coerceIn(1, 60)

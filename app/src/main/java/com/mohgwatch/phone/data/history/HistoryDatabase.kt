@@ -43,6 +43,9 @@ enum class InjectionType { BOLUS, NIGHT }
 
 enum class MealType { BREAKFAST, LUNCH, DINNER, SNACK }
 
+/** Type and meal of the last injection in the automatic cycle. */
+data class CycleEntry(val type: InjectionType, val meal: MealType?)
+
 @Entity(tableName = "injections", indices = [Index("timestamp")])
 data class Injection(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -88,9 +91,10 @@ interface HistoryDao {
     @Query("SELECT multiplier FROM injections WHERE type = 'BOLUS' AND multiplier IS NOT NULL ORDER BY timestamp DESC, id DESC LIMIT 1")
     suspend fun lastMultiplier(): Double?
 
-    /** Last breakfast, lunch or dinner; snacks do not move the meal cycle. */
-    @Query("SELECT meal FROM injections WHERE type = 'BOLUS' AND meal IN ('BREAKFAST', 'LUNCH', 'DINNER') ORDER BY timestamp DESC, id DESC LIMIT 1")
-    suspend fun lastMainMeal(): String?
+    /** Last breakfast, lunch or dinner (and night injection when it is part of the cycle); snacks do not move the cycle. */
+    @Query("SELECT type, meal FROM injections WHERE (type = 'BOLUS' AND meal IN ('BREAKFAST', 'LUNCH', 'DINNER')) " +
+        "OR (:includeNight AND type = 'NIGHT') ORDER BY timestamp DESC, id DESC LIMIT 1")
+    suspend fun lastCycleEntry(includeNight: Boolean): CycleEntry?
 }
 
 /**

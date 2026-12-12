@@ -35,7 +35,7 @@ fun SettingsScreen(onNavigate: (Screen) -> Unit) {
         MenuGroup(tr("Cukrzyca", "Diabetes"), listOf(
             MenuDestination(Screen.SettingsDiabetes, tr("Glukoza i progi", "Glucose and thresholds"), tr("Jednostka i progi alarmowe", "Unit and alarm thresholds"), Icons.Filled.WaterDrop),
             MenuDestination(Screen.SettingsDoses, tr("Dawki i miejsca wkłuć", "Doses and injection sites"), tr("Dzisiejsze dawki i sugerowane miejsca", "Today's doses and suggested sites"), Icons.Filled.MedicalServices),
-            MenuDestination(Screen.SettingsInjections, tr("Wstrzyknięcia", "Injections"), tr("Wybór mnożnika, podpowiedź bolusa i posiłek", "Multiplier input, bolus hint and meal"), Icons.Filled.Vaccines))),
+            MenuDestination(Screen.SettingsInjections, tr("Wstrzyknięcia", "Injections"), tr("Pokrętła, krok pena i kolejka posiłków", "Wheels, pen step and meal cycle"), Icons.Filled.Vaccines))),
         MenuGroup(tr("Działanie w tle", "Background"), listOf(
             MenuDestination(Screen.SettingsSync, tr("Synchronizacja i bateria", "Sync and battery"), tr("Interwał, gotowość na noc i uprawnienia Androida", "Interval, night readiness and Android permissions"), Icons.Filled.Sync))),
         MenuGroup(tr("Wygląd", "Appearance"), listOf(

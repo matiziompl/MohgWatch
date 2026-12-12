@@ -98,27 +98,22 @@ fun SettingsInjectionsScreen(onBack: () -> Unit) {
 
     SettingsPage(title = tr("Wstrzyknięcia", "Injections"), onBack = onBack) {
         SettingsCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(tr("Wybór mnożnika", "Multiplier input"), style = MaterialTheme.typography.titleMedium)
-            Text(tr("Pokrętło: dotknięcie pola otwiera przewijaną listę co 0,1 (wyżej większe, niżej mniejsze), a dotknięcie środkowej wartości ją zapisuje. Klawiatura: wpisywanie liczby.",
-                "Wheel: tapping the field opens a list in steps of 0.1 (larger above, smaller below); tapping the middle value saves it. Keyboard: type the number."),
+            Text(tr("Pokrętło czy klawiatura", "Wheel or keyboard"), style = MaterialTheme.typography.titleMedium)
+            Text(tr("Pokrętło: dotknięcie pola otwiera przewijaną listę (wyżej większe, niżej mniejsze), a dotknięcie środkowej wartości ją zapisuje. Klawiatura: wpisywanie liczby.",
+                "Wheel: tapping the field opens a scrolling list (larger above, smaller below); tapping the middle value saves it. Keyboard: type the number."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(true to tr("Pokrętło", "Wheel"), false to tr("Klawiatura", "Keyboard")).forEach { (wheel, label) ->
-                    FilterChip(
-                        selected = settings.multiplierWheel == wheel,
-                        enabled = ready,
-                        onClick = { save { it.copy(multiplierWheel = wheel) } },
-                        label = { Text(label) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+            WheelChoice(tr("Wybór mnożnika (co 0,1)", "Multiplier input (0.1 steps)"), settings.multiplierWheel, ready) { wheel ->
+                save { it.copy(multiplierWheel = wheel) }
+            }
+            WheelChoice(tr("Wybór insuliny (co krok pena)", "Insulin input (pen steps)"), settings.insulinWheel, ready) { wheel ->
+                save { it.copy(insulinWheel = wheel) }
             }
         }
         SettingsCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(tr("Podpowiedź bolusa", "Bolus hint"), style = MaterialTheme.typography.titleMedium)
+            Text(tr("Krok pena", "Pen step"), style = MaterialTheme.typography.titleMedium)
             Text(
-                tr("Okno wstrzyknięcia proponuje węglowodany / 10 × mnożnik, zaokrąglone do wybranego kroku. Podpowiedź trzeba zaakceptować przyciskiem „Użyj”.",
-                    "The injection form suggests carbs / 10 × multiplier, rounded to the chosen step. The hint must be accepted with “Use”."),
+                tr("Co tyle jednostek przesuwa się pokrętło insuliny. Do tego kroku zaokrąglana jest też podpowiedź bolusa (węglowodany / 10 × mnożnik), którą trzeba zaakceptować przyciskiem „Użyj”.",
+                    "The insulin wheel moves by this many units. The bolus hint (carbs / 10 × multiplier) is rounded to it too and must be accepted with “Use”."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -134,10 +129,31 @@ fun SettingsInjectionsScreen(onBack: () -> Unit) {
                 }
             }
         }
-        SettingsCard {
-            Text(tr("Typ posiłku nowego bolusa wybiera się sam: po śniadaniu obiad, po obiedzie kolacja, po kolacji śniadanie. Przekąski nie zmieniają kolejki. Wybór można zmienić w oknie.",
-                "A new bolus picks its meal automatically: lunch after breakfast, dinner after lunch, breakfast after dinner. Snacks do not move the cycle. You can change it in the form."),
+        SettingsCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(tr("Kolejka wstrzyknięć", "Injection cycle"), style = MaterialTheme.typography.titleMedium)
+            Text(tr("Nowe wstrzyknięcie samo wybiera następny posiłek po ostatnio zapisanym. Przekąski nie zmieniają kolejki. Wybór można zmienić w oknie.",
+                "A new injection picks the meal after the last saved one. Snacks do not move the cycle. You can change it in the form."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Toggle(tr("Nocna w kolejce", "Night in the cycle"),
+                if (settings.mealCycleIncludesNight) tr("Śniadanie → obiad → kolacja → nocna.", "Breakfast → lunch → dinner → night.")
+                else tr("Śniadanie → obiad → kolacja.", "Breakfast → lunch → dinner."),
+                settings.mealCycleIncludesNight, ready) { value -> save { it.copy(mealCycleIncludesNight = value) } }
+        }
+    }
+}
+
+@Composable
+private fun WheelChoice(title: String, wheel: Boolean, enabled: Boolean, onSelect: (Boolean) -> Unit) {
+    Text(title, style = MaterialTheme.typography.bodyLarge)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(true to tr("Pokrętło", "Wheel"), false to tr("Klawiatura", "Keyboard")).forEach { (option, label) ->
+            FilterChip(
+                selected = wheel == option,
+                enabled = enabled,
+                onClick = { onSelect(option) },
+                label = { Text(label) },
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }

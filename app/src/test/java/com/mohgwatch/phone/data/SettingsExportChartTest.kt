@@ -20,16 +20,21 @@ class SettingsExportChartTest {
         assertEquals(50, settings.chartGridStepMgDl)
         assertTrue(settings.multiplierWheel)
         assertEquals(12, settings.homeChartRange)
+        assertTrue(settings.insulinWheel)
+        assertFalse(settings.mealCycleIncludesNight)
+        assertEquals(0L, settings.xdripSensorStartMillis)
+        assertEquals(240, settings.xdripSensorLifetimeHours)
     }
 
     @Test fun `chart settings survive an export round trip`() {
         val settings = UserSettings(chartInjectionLines = ChartOverlayMode.ALWAYS, chartInjectionTimeAlways = true,
-            chartScrubEnabled = false, chartGridBaseMgDl = 120, chartGridStepMgDl = 40, multiplierWheel = false, homeChartRange = 0)
+            chartScrubEnabled = false, chartGridBaseMgDl = 120, chartGridStepMgDl = 40, multiplierWheel = false, homeChartRange = 0,
+            insulinWheel = false, mealCycleIncludesNight = true, xdripSensorStartMillis = 1_796_000_000_123L, xdripSensorLifetimeHours = 252)
         assertEquals(settings, SettingsExport.fromJson(SettingsExport.toJson(settings, 0L)))
     }
 
     @Test fun `out of range grid values are rejected`() {
-        listOf(""""chartGridBaseMgDl":10""", """"chartGridStepMgDl":0""", """"chartGridStepMgDl":500""", """"homeChartRange":48""").forEach {
+        listOf(""""chartGridBaseMgDl":10""", """"chartGridStepMgDl":0""", """"chartGridStepMgDl":500""", """"homeChartRange":48""", """"xdripSensorLifetimeHours":0""", """"xdripSensorStartMillis":-5""").forEach {
             assertThrows(IllegalArgumentException::class.java) { SettingsExport.fromJson(document(it)) }
         }
     }

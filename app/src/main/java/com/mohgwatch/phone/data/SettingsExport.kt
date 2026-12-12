@@ -2,6 +2,7 @@ package com.mohgwatch.phone.data
 
 import com.mohgwatch.core.model.AlarmSoundType
 import com.mohgwatch.core.model.SoundRepeat
+import com.mohgwatch.core.model.SensorLife
 import com.mohgwatch.core.model.UserSettings
 import com.mohgwatch.core.model.soundRepeat
 import com.squareup.moshi.Moshi
@@ -30,7 +31,8 @@ internal object SettingsExport {
             val valid = when (fieldTypes[key]) {
                 null -> value == null || value is String
                 is Boolean -> value is Boolean
-                is Int, is Long -> value is Number && value.toDouble() == value.toInt().toDouble()
+                is Int -> value is Number && value.toDouble() == value.toInt().toDouble()
+                is Long -> value is Number && value.toDouble() == value.toLong().toDouble()
                 is Number -> value is Number && value.toFloat().isFinite()
                 else -> value is String
             }
@@ -58,6 +60,7 @@ internal object SettingsExport {
                 "Invalid chart grid"
             }
             require(homeChartRange in UserSettings.HOME_CHART_RANGES) { "Invalid home chart range" }
+            require(xdripSensorStartMillis >= 0L && xdripSensorLifetimeHours in 1..SensorLife.MAX_LIFETIME_HOURS) { "Invalid sensor life" }
             val time = Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]")
             require(time.matches(nightStartTime) && time.matches(nightEndTime))
         }

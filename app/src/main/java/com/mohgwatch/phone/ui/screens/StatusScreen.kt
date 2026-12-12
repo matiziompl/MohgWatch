@@ -171,6 +171,7 @@ fun StatusScreen(onNavigate: (Screen) -> Unit) {
                             fontWeight = FontWeight.Bold,
                             color = rangeColor
                         )
+                        SensorRemaining(settings, compact, Modifier.padding(start = if (compact) 12.dp else 20.dp))
                     }
 
                     Text(

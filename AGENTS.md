@@ -4,7 +4,7 @@
 - Nie wykonuj commitów, publikacji ani instalacji na urządzeniach bez osobnego polecenia użytkownika. Nie używaj ADB do urządzeń.
 - Nie uruchamiaj przeglądarek ani Playwright. Plany prowadź w rozmowie, bez plików planów/specyfikacji.
 - Kompilacje Gradle uruchamiaj kolejno; przed zakończeniem wykonaj odpowiednie testy i build obu aplikacji debug.
-- Po każdym zestawie zmian podaj użytkownikowi gotowe komendy Git (`git add`, `git commit`, `git push`) do wykonania na Windows w `C:\Containers\ai-workspace\workspace\MohgWatch`. Nie wykonuj commitów ani pushy z kontenera.
+- Po każdym zestawie zmian podaj użytkownikowi gotowe komendy Git (`git add`, `git commit`, `git push`) do wykonania na Windows w `C:\Containers\ai-workspace\workspace\MohgWatch`. Blok komend zaczynaj od `cd C:\Containers\ai-workspace\workspace\MohgWatch`. Nie wykonuj commitów ani pushy z kontenera.
 
 ## Wersjonowanie
 

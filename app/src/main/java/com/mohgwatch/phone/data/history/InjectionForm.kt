@@ -100,21 +100,31 @@ object InjectionForm {
         return draft.copy(meal = meal, multiplier = multiplier)
     }
 
-    /** Default meal of a new bolus: the main meal after the last logged one (snacks are skipped by the query). */
-    fun nextMeal(last: MealType?): MealType? = when (last) {
-        MealType.BREAKFAST -> MealType.LUNCH
-        MealType.LUNCH -> MealType.DINNER
-        MealType.DINNER -> MealType.BREAKFAST
-        MealType.SNACK, null -> null
+    /** Type and meal of a new injection: the one after [last] in breakfast → lunch → dinner (→ night when [includeNight]). */
+    fun nextDefault(last: CycleEntry?, includeNight: Boolean): Pair<InjectionType, MealType?> = when {
+        last == null -> InjectionType.BOLUS to null
+        last.type == InjectionType.NIGHT -> InjectionType.BOLUS to MealType.BREAKFAST
+        else -> when (last.meal) {
+            MealType.BREAKFAST -> InjectionType.BOLUS to MealType.LUNCH
+            MealType.LUNCH -> InjectionType.BOLUS to MealType.DINNER
+            MealType.DINNER -> if (includeNight) InjectionType.NIGHT to null else InjectionType.BOLUS to MealType.BREAKFAST
+            MealType.SNACK, null -> InjectionType.BOLUS to null
+        }
     }
 
-    /** Multiplier wheel values 10,0 … 0,1, largest on top. */
-    val MULTIPLIER_WHEEL: List<String> = (100 downTo 1).map { BigDecimal(it).movePointLeft(1).toPlainString().replace('.', ',') }
+    /** Wheel values [max] … [step] in steps of [step], largest on top, with a decimal comma. */
+    fun stepValues(step: Double, max: Double): List<String> {
+        val stepValue = BigDecimal(step.toString()).stripTrailingZeros().let { if (it.scale() < 0) it.setScale(0) else it }
+        val count = BigDecimal(max.toString()).divide(stepValue, 0, RoundingMode.FLOOR).toInt()
+        return (count downTo 1).map { stepValue.multiply(BigDecimal(it)).setScale(stepValue.scale(), RoundingMode.HALF_UP).toPlainString().replace('.', ',') }
+    }
 
-    /** Wheel position for typed text, rounded to 0,1 and clamped; 1,0 when the text is not a number. */
-    fun wheelIndex(text: String): Int {
-        val tenths = parseDecimal(text)?.let { BigDecimal.valueOf(it).movePointRight(1).setScale(0, RoundingMode.HALF_UP).toInt() } ?: 10
-        return 100 - tenths.coerceIn(1, 100)
+    /** Position of [value] in [stepValues], rounded to the step and clamped to the wheel. */
+    fun wheelIndex(step: Double, max: Double, value: Double): Int {
+        val stepValue = BigDecimal(step.toString())
+        val count = BigDecimal(max.toString()).divide(stepValue, 0, RoundingMode.FLOOR).toInt()
+        val steps = BigDecimal(value.toString()).divide(stepValue, 0, RoundingMode.HALF_UP).toInt().coerceIn(1, count)
+        return count - steps
     }
 
     /** The only way a hint becomes a value: an explicit "Use" by the user. */
