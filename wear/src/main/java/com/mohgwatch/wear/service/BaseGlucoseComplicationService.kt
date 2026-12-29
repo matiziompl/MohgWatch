@@ -45,7 +45,7 @@ abstract class BaseGlucoseComplicationService : ComplicationDataSourceService() 
 
     override fun onComplicationRequest(request: ComplicationRequest, listener: ComplicationRequestListener) {
         scope.launch {
-            val empty = buildEmptyData(request) ?: run {
+            val empty = buildEmptyData(request.complicationType) ?: run {
                 listener.onComplicationData(null)
                 return@launch
             }
@@ -56,7 +56,12 @@ abstract class BaseGlucoseComplicationService : ComplicationDataSourceService() 
                     listener.onComplicationData(empty)
                     return@launch
                 }
-                val data = buildData(request, reading, settings.unit, settings.staleAfterMillis) ?: run {
+                val validTimeRange = TimeRange.between(
+                    Instant.ofEpochMilli(reading.timestamp),
+                    Instant.ofEpochMilli(reading.timestamp + settings.staleAfterMillis)
+                )
+                val description = "Glukoza: ${GlucoseFormatter.formatWithUnit(reading.value, settings.unit)}, Trend: ${reading.trendArrow.symbol}"
+                val data = buildData(request.complicationType, reading, settings.unit, description, validTimeRange) ?: run {
                     listener.onComplicationData(empty)
                     return@launch
                 }
@@ -76,12 +81,11 @@ abstract class BaseGlucoseComplicationService : ComplicationDataSourceService() 
         }
     }
     
-    private fun buildEmptyData(request: ComplicationRequest): ComplicationData? {
+    private fun buildEmptyData(type: ComplicationType): ComplicationData? {
         val text = PlainComplicationText.Builder("- -").build()
         val desc = PlainComplicationText.Builder("Brak danych").build()
-        return when (request.complicationType) {
+        return when (type) {
             ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(text, desc).build()
-            ComplicationType.LONG_TEXT -> LongTextComplicationData.Builder(text, desc).build()
             ComplicationType.SMALL_IMAGE -> {
                 SmallImageComplicationData.Builder(
                     smallImage = SmallImage.Builder(
@@ -110,7 +114,7 @@ abstract class BaseGlucoseComplicationService : ComplicationDataSourceService() 
         TrendArrow.UNKNOWN -> R.drawable.ic_trend_stable
     }
 
-    private fun createCombinedIcon(reading: GlucoseReading, isTrendOnTop: Boolean, unit: GlucoseUnit = GlucoseUnit.MG_DL): Icon {
+    private fun createCombinedIcon(reading: GlucoseReading, isTrendOnTop: Boolean, unit: GlucoseUnit): Icon {
         val width = 100
         val height = 100
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -174,119 +178,42 @@ abstract class BaseGlucoseComplicationService : ComplicationDataSourceService() 
         return Icon.createWithBitmap(bitmap)
     }
 
-    private fun buildData(request: ComplicationRequest, reading: GlucoseReading, unit: GlucoseUnit, timeoutMillis: Long): ComplicationData? {
-        val validTimeRange = TimeRange.between(
-            Instant.ofEpochMilli(reading.timestamp),
-            Instant.ofEpochMilli(reading.timestamp + timeoutMillis)
-        )
+    /** Null for a type this service does not support; the preview has no [validTimeRange]. */
+    private fun buildData(
+        type: ComplicationType, reading: GlucoseReading, unit: GlucoseUnit, description: String, validTimeRange: TimeRange?
+    ): ComplicationData? {
         val valueText = GlucoseFormatter.format(reading.value, unit)
-        val trendSymbol = reading.trendArrow.symbol
-        val glucoseComplicationText = PlainComplicationText.Builder(valueText).build()
-        val trendComplicationText = PlainComplicationText.Builder(trendSymbol).build()
-        val descText = PlainComplicationText.Builder("Glukoza: $valueText ${unit.label}, Trend: $trendSymbol").build()
-
-        return when (request.complicationType) {
-            ComplicationType.SHORT_TEXT -> {
-                if (showGlucose && !showTrend) {
-                    ShortTextComplicationData.Builder(glucoseComplicationText, descText)
-                        .setValidTimeRange(validTimeRange).build()
-                } else if (!showGlucose && showTrend) {
-                    ShortTextComplicationData.Builder(trendComplicationText, descText)
-                        .setValidTimeRange(validTimeRange).build()
-                } else {
-                    null
-                }
+        val descText = PlainComplicationText.Builder(description).build()
+        val icon by lazy {
+            when {
+                showGlucose && showTrend -> createCombinedIcon(reading, trendOnTop, unit)
+                showTrend -> createTrendIcon(reading.trendArrow, Color.WHITE)
+                else -> createTextIcon(valueText, Color.WHITE)
             }
-            ComplicationType.LONG_TEXT -> {
-                val text = if (showGlucose && showTrend) "$valueText $trendSymbol" else if (showGlucose) valueText else trendSymbol
-                LongTextComplicationData.Builder(PlainComplicationText.Builder(text).build(), descText)
-                    .setValidTimeRange(validTimeRange).build()
-            }
-            ComplicationType.SMALL_IMAGE -> {
-                val icon = if (showGlucose && showTrend) {
-                    createCombinedIcon(reading, trendOnTop, unit)
-                } else if (showTrend) {
-                    createTrendIcon(reading.trendArrow, Color.WHITE)
-                } else {
-                    createTextIcon(valueText, Color.WHITE)
-                }
-                SmallImageComplicationData.Builder(
-                    smallImage = SmallImage.Builder(icon, SmallImageType.PHOTO).build(),
-                    contentDescription = descText
-                ).setValidTimeRange(validTimeRange).build()
-            }
-            ComplicationType.MONOCHROMATIC_IMAGE -> {
-                val icon = if (showGlucose && showTrend) {
-                    createCombinedIcon(reading, trendOnTop, unit)
-                } else if (showTrend) {
-                    createTrendIcon(reading.trendArrow, Color.WHITE)
-                } else {
-                    createTextIcon(valueText, Color.WHITE)
-                }
-                MonochromaticImageComplicationData.Builder(
-                    monochromaticImage = MonochromaticImage.Builder(icon).build(),
-                    contentDescription = descText
-                ).setValidTimeRange(validTimeRange).build()
-            }
-            else -> null
         }
-    }
-
-    override fun getPreviewData(type: ComplicationType): ComplicationData? {
-        val mockReading = GlucoseReading(
-            value = 120f,
-            trendArrow = TrendArrow.STABLE,
-            timestamp = System.currentTimeMillis(),
-            isHigh = false,
-            isLow = false
-        )
-        val valueText = "120"
-        val trendSymbol = "→"
-        val glucoseComplicationText = PlainComplicationText.Builder(valueText).build()
-        val trendComplicationText = PlainComplicationText.Builder(trendSymbol).build()
-        val descText = PlainComplicationText.Builder("Podgląd").build()
 
         return when (type) {
             ComplicationType.SHORT_TEXT -> {
-                if (showGlucose && !showTrend) {
-                    ShortTextComplicationData.Builder(glucoseComplicationText, descText).build()
-                } else if (!showGlucose && showTrend) {
-                    ShortTextComplicationData.Builder(trendComplicationText, descText).build()
-                } else {
-                    null
-                }
+                if (showGlucose == showTrend) return null
+                val text = if (showGlucose) valueText else reading.trendArrow.symbol
+                ShortTextComplicationData.Builder(PlainComplicationText.Builder(text).build(), descText)
+                    .setValidTimeRange(validTimeRange).build()
             }
-            ComplicationType.LONG_TEXT -> {
-                val text = if (showGlucose && showTrend) "$valueText $trendSymbol" else if (showGlucose) valueText else trendSymbol
-                LongTextComplicationData.Builder(PlainComplicationText.Builder(text).build(), descText).build()
-            }
-            ComplicationType.SMALL_IMAGE -> {
-                val icon = if (showGlucose && showTrend) {
-                    createCombinedIcon(mockReading, trendOnTop)
-                } else if (showTrend) {
-                    createTrendIcon(mockReading.trendArrow, Color.WHITE)
-                } else {
-                    createTextIcon(valueText, Color.WHITE)
-                }
-                SmallImageComplicationData.Builder(
-                    smallImage = SmallImage.Builder(icon, SmallImageType.PHOTO).build(),
-                    contentDescription = descText
-                ).build()
-            }
-            ComplicationType.MONOCHROMATIC_IMAGE -> {
-                val icon = if (showGlucose && showTrend) {
-                    createCombinedIcon(mockReading, trendOnTop)
-                } else if (showTrend) {
-                    createTrendIcon(mockReading.trendArrow, Color.WHITE)
-                } else {
-                    createTextIcon(valueText, Color.WHITE)
-                }
-                MonochromaticImageComplicationData.Builder(
-                    monochromaticImage = MonochromaticImage.Builder(icon).build(),
-                    contentDescription = descText
-                ).build()
-            }
+            ComplicationType.SMALL_IMAGE -> SmallImageComplicationData.Builder(
+                smallImage = SmallImage.Builder(icon, SmallImageType.PHOTO).build(),
+                contentDescription = descText
+            ).setValidTimeRange(validTimeRange).build()
+            ComplicationType.MONOCHROMATIC_IMAGE -> MonochromaticImageComplicationData.Builder(
+                monochromaticImage = MonochromaticImage.Builder(icon).build(),
+                contentDescription = descText
+            ).setValidTimeRange(validTimeRange).build()
             else -> null
         }
     }
+
+    override fun getPreviewData(type: ComplicationType): ComplicationData? = buildData(
+        type,
+        GlucoseReading(120f, TrendArrow.STABLE, System.currentTimeMillis(), isHigh = false, isLow = false),
+        GlucoseUnit.MG_DL, "Podgląd", validTimeRange = null
+    )
 }

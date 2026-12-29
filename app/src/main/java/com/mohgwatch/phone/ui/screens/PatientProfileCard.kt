@@ -65,7 +65,7 @@ internal fun PatientProfileCard(settings: UserSettings, save: ((UserSettings) ->
         onDispose {
             if (latestName != savedName) {
                 val store = SettingsStore(context.applicationContext)
-                CoroutineScope(Dispatchers.IO).launch { store.saveSettings(store.getSettings().copy(patientName = latestName)) }
+                CoroutineScope(Dispatchers.IO).launch { store.update { it.copy(patientName = latestName) } }
             }
         }
     }

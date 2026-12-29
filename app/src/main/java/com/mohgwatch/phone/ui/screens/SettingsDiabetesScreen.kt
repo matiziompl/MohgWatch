@@ -21,8 +21,6 @@ import com.mohgwatch.phone.ui.theme.GlucoseHigh
 import com.mohgwatch.phone.ui.theme.GlucoseLow
 import com.mohgwatch.phone.util.tr
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlin.math.roundToInt
 
 enum class DiabetesSettingsSection { GLUCOSE, DOSES }
@@ -35,7 +33,6 @@ fun SettingsDiabetesScreen(onBack: () -> Unit, section: DiabetesSettingsSection 
     val dataLayerSender = remember { DataLayerSender(context) }
     val loadedSettings by settingsStore.settingsFlow.collectAsState(initial = null)
     val settings = loadedSettings ?: UserSettings()
-    val doseSaveMutex = remember { Mutex() }
 
     var unit by remember(settings) { mutableStateOf(settings.unit) }
     var lowThreshold by remember(settings) { mutableFloatStateOf(settings.lowThreshold) }
@@ -65,8 +62,7 @@ fun SettingsDiabetesScreen(onBack: () -> Unit, section: DiabetesSettingsSection 
                                 onClick = { 
                                     unit = u 
                                     scope.launch {
-                                        val newSettings = settings.copy(unit = u)
-                                        settingsStore.saveSettings(newSettings)
+                                        val newSettings = settingsStore.update { it.copy(unit = u) }
                                         dataLayerSender.sendSettings(newSettings)
                                     }
                                 },
@@ -98,8 +94,7 @@ fun SettingsDiabetesScreen(onBack: () -> Unit, section: DiabetesSettingsSection 
                         onValueChange = { lowThreshold = it },
                         onValueChangeFinished = {
                             scope.launch {
-                                val newSettings = settings.copy(lowThreshold = lowThreshold)
-                                settingsStore.saveSettings(newSettings)
+                                val newSettings = settingsStore.update { it.copy(lowThreshold = lowThreshold) }
                                 dataLayerSender.sendSettings(newSettings)
                             }
                         },
@@ -120,8 +115,7 @@ fun SettingsDiabetesScreen(onBack: () -> Unit, section: DiabetesSettingsSection 
                         onValueChange = { highThreshold = it },
                         onValueChangeFinished = {
                             scope.launch {
-                                val newSettings = settings.copy(highThreshold = highThreshold)
-                                settingsStore.saveSettings(newSettings)
+                                val newSettings = settingsStore.update { it.copy(highThreshold = highThreshold) }
                                 dataLayerSender.sendSettings(newSettings)
                             }
                         },
@@ -154,8 +148,7 @@ fun SettingsDiabetesScreen(onBack: () -> Unit, section: DiabetesSettingsSection 
                         onValueChange = { snoozeMinutes = it },
                         onValueChangeFinished = {
                             scope.launch {
-                                // Fresh settings avoid overwriting a change made on another screen meanwhile.
-                                settingsStore.saveSettings(settingsStore.getSettings().copy(alertSnoozeMinutes = snoozeMinutes.roundToInt()))
+                                settingsStore.update { it.copy(alertSnoozeMinutes = snoozeMinutes.roundToInt()) }
                             }
                         },
                         valueRange = 0f..30f,
@@ -202,10 +195,7 @@ fun SettingsDiabetesScreen(onBack: () -> Unit, section: DiabetesSettingsSection 
                     fun saveDose(field: DoseField, input: DoseInputState) {
                         val raw = input.text ?: return
                         scope.launch {
-                            doseSaveMutex.withLock {
-                                val current = settingsStore.getSettings()
-                                settingsStore.saveSettings(current.withDose(field, raw))
-                            }
+                            settingsStore.update { it.withDose(field, raw) }
                             com.mohgwatch.phone.widget.WidgetUpdateHelper.updateAllWidgets(context)
                         }
                     }
@@ -329,13 +319,9 @@ fun SettingsDiabetesScreen(onBack: () -> Unit, section: DiabetesSettingsSection 
                         Switch(
                             checked = settings.showInjectionSites,
                             enabled = loadedSettings != null,
-                            onCheckedChange = {
+                            onCheckedChange = { visible ->
                                 scope.launch {
-                                    val newSettings = doseSaveMutex.withLock {
-                                        val updated = settingsStore.getSettings().copy(showInjectionSites = it)
-                                        settingsStore.saveSettings(updated)
-                                        updated
-                                    }
+                                    val newSettings = settingsStore.update { it.copy(showInjectionSites = visible) }
                                     dataLayerSender.sendSettings(newSettings)
                                 }
                             }

@@ -75,6 +75,7 @@ fun InjectionDialog(
     var errors by remember { mutableStateOf(emptyMap<InjectionField, FieldError>()) }
     var picker by remember { mutableStateOf<Picker?>(null) }
     val hint = InjectionForm.suggestion(draft, step)
+    val hintTooLarge = InjectionForm.suggestionTooLarge(draft, step)
 
     fun update(field: InjectionField, change: (InjectionDraft) -> InjectionDraft) {
         draft = change(draft)
@@ -113,7 +114,7 @@ fun InjectionDialog(
                         InjectionField.CARBS -> NumberField(draft.carbs, tr("Węglowodany", "Carbohydrates"), "g", errors[field], field) {
                             text -> update(field) { it.copy(carbs = text) }
                         }
-                        InjectionField.INSULIN -> InsulinField(draft.insulin, hint, step, errors[field],
+                        InjectionField.INSULIN -> InsulinField(draft.insulin, hint, hintTooLarge, step, errors[field],
                             onOpenWheel = if (insulinWheel) { { picker = Picker.INSULIN } } else null,
                             onAccept = { suggestion -> update(field) { InjectionForm.accept(it, suggestion) } },
                             onChange = { text -> update(field) { it.copy(insulin = text) } })
@@ -298,6 +299,7 @@ private fun NumberField(
 private fun InsulinField(
     value: String,
     hint: BolusSuggestion?,
+    hintTooLarge: Boolean,
     step: Float,
     error: FieldError?,
     /** Non-null: the field is read-only and a tap opens the insulin wheel. */
@@ -326,6 +328,11 @@ private fun InsulinField(
             supportingText = when {
                 error != null -> { { Text(errorText(InjectionField.INSULIN, error)) } }
                 hint != null -> { { Text(hintExplanation(hint, step, unit)) } }
+                hintTooLarge -> { {
+                    Text(tr("Brak podpowiedzi: wynik przekracza 100 j. Sprawdź węglowodany i mnożnik.",
+                        "No hint: the result exceeds 100 u. Check the carbohydrates and the multiplier."),
+                        color = MaterialTheme.colorScheme.error)
+                } }
                 else -> null
             },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),

@@ -5,6 +5,7 @@ import androidx.glance.appwidget.updateAll
 
 object WidgetUpdateHelper {
     suspend fun updateAllWidgets(context: Context) {
+        GlucoseWidgetState.reload()
         listOf(
             MohgWatchWidget(),
             InjectionSitesWidget(),

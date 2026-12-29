@@ -23,7 +23,7 @@ fun SettingsOngoingNotificationScreen(onBack: () -> Unit) {
     val loaded by settingsStore.settingsFlow.collectAsState(initial = null)
     val settings = loaded ?: UserSettings()
     fun save(change: (UserSettings) -> UserSettings) {
-        scope.launch { settingsStore.saveSettings(change(settingsStore.getSettings())) }
+        scope.launch { settingsStore.update(change) }
     }
 
     SettingsPage(title = tr("Stałe powiadomienie", "Ongoing notification"), onBack = onBack) {

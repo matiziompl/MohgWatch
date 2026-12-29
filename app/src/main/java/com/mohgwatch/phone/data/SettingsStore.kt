@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
+internal val NIGHT_TIME = Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]")
+
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "mohgwatch_settings"
 )
@@ -113,12 +115,32 @@ class SettingsStore(private val context: Context) {
 
     private fun <T> allowed(value: T?, options: List<T>, default: T): T = value?.takeIf { it in options } ?: default
 
+    /** Older versions stored the text field as typed, so an unfinished time may still be on the disk. */
+    private fun nightTime(value: String?, default: String): String = value?.takeIf(NIGHT_TIME::matches) ?: default
+
     private fun repeatMode(value: String?): String =
         if (value == SoundRepeat.DURATION) SoundRepeat.DURATION else SoundRepeat.COUNT
     private fun repeatCount(value: Int?): Int = (value ?: 1).coerceIn(SoundRepeat.MIN_COUNT, SoundRepeat.MAX_COUNT)
     private fun repeatSeconds(value: Int?): Int = (value ?: 60).coerceIn(SoundRepeat.MIN_SECONDS, SoundRepeat.MAX_SECONDS)
 
-    val settingsFlow: Flow<UserSettings> = context.settingsDataStore.data.map { prefs ->
+    val settingsFlow: Flow<UserSettings> = context.settingsDataStore.data.map(::read)
+
+    suspend fun getSettings(): UserSettings = settingsFlow.first()
+
+    /**
+     * The only way to change settings: [change] gets the stored values inside the DataStore transaction, so it can
+     * neither undo a simultaneous change nor save defaults shown before loading. Returns the stored result.
+     */
+    suspend fun update(change: (UserSettings) -> UserSettings): UserSettings =
+        read(context.settingsDataStore.edit { prefs -> write(prefs, change(read(prefs))) })
+
+    suspend fun setSyncEnabled(enabled: Boolean) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.IS_SYNC_ENABLED] = enabled
+        }
+    }
+
+    private fun read(prefs: Preferences): UserSettings =
         UserSettings(
             unit = prefs[Keys.UNIT]?.let {
                 try { GlucoseUnit.valueOf(it) } catch (e: Exception) { GlucoseUnit.MG_DL }
@@ -151,8 +173,8 @@ class SettingsStore(private val context: Context) {
             highGlucoseSoundUri = prefs[Keys.HIGH_GLUCOSE_SOUND_URI],
             notificationVolume = prefs[Keys.NOTIFICATION_VOLUME] ?: 1.0f,
             nightModeEnabled = prefs[Keys.NIGHT_MODE_ENABLED] ?: true,
-            nightStartTime = prefs[Keys.NIGHT_START_TIME] ?: "22:00",
-            nightEndTime = prefs[Keys.NIGHT_END_TIME] ?: "07:00",
+            nightStartTime = nightTime(prefs[Keys.NIGHT_START_TIME], "22:00"),
+            nightEndTime = nightTime(prefs[Keys.NIGHT_END_TIME], "07:00"),
             nightNotificationVolume = prefs[Keys.NIGHT_NOTIFICATION_VOLUME] ?: 1.0f,
             logBackgroundColor = prefs[Keys.LOG_BACKGROUND_COLOR]?.let {
                 try { com.mohgwatch.core.model.LogBgColor.valueOf(it) } catch (e: Exception) { com.mohgwatch.core.model.LogBgColor.WHITE }
@@ -217,100 +239,89 @@ class SettingsStore(private val context: Context) {
             patientName = (prefs[Keys.PATIENT_NAME] ?: "").take(UserSettings.PATIENT_NAME_MAX_LENGTH),
             patientBirthDate = prefs[Keys.PATIENT_BIRTH_DATE]?.takeIf(PatientProfile::isValidBirthDate) ?: ""
         )
-    }
 
-    suspend fun getSettings(): UserSettings = settingsFlow.first()
-
-    suspend fun setSyncEnabled(enabled: Boolean) {
-        context.settingsDataStore.edit { prefs ->
-            prefs[Keys.IS_SYNC_ENABLED] = enabled
-        }
-    }
-
-    suspend fun saveSettings(settings: UserSettings) {
-        context.settingsDataStore.edit { prefs ->
-            prefs[Keys.UNIT] = settings.unit.name
-            prefs[Keys.LOW_THRESHOLD] = settings.lowThreshold
-            prefs[Keys.HIGH_THRESHOLD] = settings.highThreshold
-            prefs[Keys.VERY_HIGH_THRESHOLD] = settings.veryHighThreshold
-            prefs[Keys.POLL_INTERVAL] = settings.pollIntervalMinutes
-            prefs[Keys.SHOW_DEMO_BUTTON] = settings.showDemoButton
-            prefs[Keys.APP_THEME] = settings.appTheme.name
-            prefs[Keys.THEME_MODE] = settings.themeMode.name
-            prefs[Keys.LANGUAGE] = settings.language
-            prefs[Keys.NOTIFY_DISCONNECT] = settings.notifyDisconnect
-            prefs[Keys.NOTIFY_OUT_OF_RANGE] = settings.notifyOutOfRange
-            prefs[Keys.NOTIFY_STALE_DATA_WATCH] = settings.notifyStaleDataWatch
-            prefs[Keys.STALE_DATA_MINUTES] = settings.staleDataMinutes.coerceIn(1, 60)
-            prefs[Keys.ALERT_SNOOZE_MINUTES] = settings.alertSnoozeMinutes.coerceIn(0, 30)
-            prefs[Keys.ALERT_LOW_HAPTIC_ENABLED] = settings.alertLowHapticEnabled
-            prefs[Keys.ALERT_HIGH_HAPTIC_ENABLED] = settings.alertHighHapticEnabled
-            prefs[Keys.TREND_STABLE_ENABLED] = settings.trendStableEnabled
-            prefs[Keys.TREND_RISING_PATTERN] = settings.trendRisingPattern.name
-            prefs[Keys.TREND_FALLING_PATTERN] = settings.trendFallingPattern.name
-            prefs[Keys.TREND_STABLE_PATTERN] = settings.trendStablePattern.name
-            settings.disconnectSoundUri?.let { prefs[Keys.DISCONNECT_SOUND_URI] = it } ?: prefs.remove(Keys.DISCONNECT_SOUND_URI)
-            settings.lowGlucoseSoundUri?.let { prefs[Keys.LOW_GLUCOSE_SOUND_URI] = it } ?: prefs.remove(Keys.LOW_GLUCOSE_SOUND_URI)
-            settings.highGlucoseSoundUri?.let { prefs[Keys.HIGH_GLUCOSE_SOUND_URI] = it } ?: prefs.remove(Keys.HIGH_GLUCOSE_SOUND_URI)
-            prefs[Keys.NOTIFICATION_VOLUME] = settings.notificationVolume
-            prefs[Keys.NIGHT_MODE_ENABLED] = settings.nightModeEnabled
-            prefs[Keys.NIGHT_START_TIME] = settings.nightStartTime
-            prefs[Keys.NIGHT_END_TIME] = settings.nightEndTime
-            prefs[Keys.NIGHT_NOTIFICATION_VOLUME] = settings.nightNotificationVolume
-            prefs[Keys.LOG_BACKGROUND_COLOR] = settings.logBackgroundColor.name
-            prefs[Keys.NOTIFICATION_SOUND_DELAY_SECONDS] = settings.notificationSoundDelaySeconds
-            prefs[Keys.PERSISTENT_WAKELOCK_ENABLED] = settings.persistentWakeLockEnabled
-            prefs[Keys.SHOW_INJECTION_SITES] = settings.showInjectionSites
-            prefs[Keys.WIDGET_PRIMARY_THEME] = settings.widgetPrimaryTheme.name
-            prefs[Keys.WIDGET_BG_COLOR] = settings.widgetBgColor.name
-            prefs[Keys.WIDGET_GLUCOSE_COLOR] = settings.widgetGlucoseColor
-            prefs[Keys.COLOR_PICKER_STYLE] = settings.colorPickerStyle
-            prefs[Keys.HIDE_STATUS_HEADER] = settings.hideStatusHeader
-            prefs[Keys.HIDE_CLEAR_ALERTS_BUTTON] = settings.hideClearAlertsButton
-            prefs[Keys.MUTE_PHONE_WHEN_WATCH_CONNECTED] = settings.mutePhoneWhenWatchConnected
-            prefs[Keys.IS_SYNC_ENABLED] = settings.isSyncEnabled
-            prefs[Keys.SHOW_WRIST_STATUS_IN_NOTIFICATION] = settings.showWristStatusInNotification
-            prefs[Keys.WATCH_WRIST_NOTIFY_MODE] = settings.watchWristNotifyMode
-            prefs[Keys.DOSE_BREAKFAST] = settings.doseBreakfast
-            prefs[Keys.DOSE_LUNCH] = settings.doseLunch
-            prefs[Keys.DOSE_DINNER] = settings.doseDinner
-            prefs[Keys.DOSE_NIGHT] = settings.doseNight
-            prefs[Keys.WATCH_NOTIFY_OUT_OF_RANGE] = settings.watchNotifyOutOfRange
-            prefs[Keys.NIGHT_PHONE_NOTIFICATIONS_ENABLED] = settings.nightPhoneNotificationsEnabled
-            prefs[Keys.DATA_SOURCE] = settings.dataSource.name
-            prefs[Keys.XDRIP_STALE_DATA_MINUTES] = settings.xdripStaleDataMinutes.coerceIn(1, 60)
-            prefs[Keys.SHOW_SOURCE_ON_STATUS] = settings.showSourceOnStatus
-            prefs[Keys.SHOW_SOURCE_IN_NOTIFICATION] = settings.showSourceInNotification
-            prefs[Keys.LOW_SOUND_REPEAT_MODE] = repeatMode(settings.lowSoundRepeatMode)
-            prefs[Keys.LOW_SOUND_REPEAT_COUNT] = repeatCount(settings.lowSoundRepeatCount)
-            prefs[Keys.LOW_SOUND_REPEAT_SECONDS] = repeatSeconds(settings.lowSoundRepeatSeconds)
-            prefs[Keys.HIGH_SOUND_REPEAT_MODE] = repeatMode(settings.highSoundRepeatMode)
-            prefs[Keys.HIGH_SOUND_REPEAT_COUNT] = repeatCount(settings.highSoundRepeatCount)
-            prefs[Keys.HIGH_SOUND_REPEAT_SECONDS] = repeatSeconds(settings.highSoundRepeatSeconds)
-            prefs[Keys.DISCONNECT_SOUND_REPEAT_MODE] = repeatMode(settings.disconnectSoundRepeatMode)
-            prefs[Keys.DISCONNECT_SOUND_REPEAT_COUNT] = repeatCount(settings.disconnectSoundRepeatCount)
-            prefs[Keys.DISCONNECT_SOUND_REPEAT_SECONDS] = repeatSeconds(settings.disconnectSoundRepeatSeconds)
-            prefs[Keys.ACCENT_THEME] = settings.accentTheme.name
-            prefs[Keys.HISTORY_TAB_ENABLED] = settings.historyTabEnabled
-            prefs[Keys.HISTORY_RETENTION_DAYS] = allowed(settings.historyRetentionDays, UserSettings.HISTORY_RETENTION_DAYS, 365)
-            prefs[Keys.BOLUS_SUGGESTION_STEP] = allowed(settings.bolusSuggestionStep, UserSettings.BOLUS_SUGGESTION_STEPS, 0.5f)
-            prefs[Keys.NOTIFICATION_SHOW_DELTA] = settings.notificationShowDelta
-            prefs[Keys.NOTIFICATION_CHART_ENABLED] = settings.notificationChartEnabled
-            prefs[Keys.NOTIFICATION_CHART_HOURS] = allowed(settings.notificationChartHours, UserSettings.NOTIFICATION_CHART_HOURS, 3)
-            prefs[Keys.NOTIFICATION_CHART_ALWAYS_VISIBLE] = settings.notificationChartAlwaysVisible
-            prefs[Keys.CHART_INJECTION_LINES] = settings.chartInjectionLines.name
-            prefs[Keys.CHART_INJECTION_TIME_ALWAYS] = settings.chartInjectionTimeAlways
-            prefs[Keys.CHART_SCRUB_ENABLED] = settings.chartScrubEnabled
-            prefs[Keys.CHART_GRID_BASE] = settings.chartGridBaseMgDl.coerceIn(UserSettings.CHART_GRID_BASE_RANGE)
-            prefs[Keys.CHART_GRID_STEP] = settings.chartGridStepMgDl.coerceIn(UserSettings.CHART_GRID_STEP_RANGE)
-            prefs[Keys.MULTIPLIER_WHEEL] = settings.multiplierWheel
-            prefs[Keys.HOME_CHART_RANGE] = allowed(settings.homeChartRange, UserSettings.HOME_CHART_RANGES, 12)
-            prefs[Keys.INSULIN_WHEEL] = settings.insulinWheel
-            prefs[Keys.MEAL_CYCLE_INCLUDES_NIGHT] = settings.mealCycleIncludesNight
-            prefs[Keys.XDRIP_SENSOR_START] = settings.xdripSensorStartMillis.coerceAtLeast(0L)
-            prefs[Keys.XDRIP_SENSOR_LIFETIME_HOURS] = settings.xdripSensorLifetimeHours.coerceIn(1, SensorLife.MAX_LIFETIME_HOURS)
-            prefs[Keys.PATIENT_NAME] = settings.patientName.take(UserSettings.PATIENT_NAME_MAX_LENGTH)
-            prefs[Keys.PATIENT_BIRTH_DATE] = settings.patientBirthDate.takeIf(PatientProfile::isValidBirthDate) ?: ""
-        }
+    private fun write(prefs: MutablePreferences, settings: UserSettings) {
+        prefs[Keys.UNIT] = settings.unit.name
+        prefs[Keys.LOW_THRESHOLD] = settings.lowThreshold
+        prefs[Keys.HIGH_THRESHOLD] = settings.highThreshold
+        prefs[Keys.VERY_HIGH_THRESHOLD] = settings.veryHighThreshold
+        prefs[Keys.POLL_INTERVAL] = settings.pollIntervalMinutes
+        prefs[Keys.SHOW_DEMO_BUTTON] = settings.showDemoButton
+        prefs[Keys.APP_THEME] = settings.appTheme.name
+        prefs[Keys.THEME_MODE] = settings.themeMode.name
+        prefs[Keys.LANGUAGE] = settings.language
+        prefs[Keys.NOTIFY_DISCONNECT] = settings.notifyDisconnect
+        prefs[Keys.NOTIFY_OUT_OF_RANGE] = settings.notifyOutOfRange
+        prefs[Keys.NOTIFY_STALE_DATA_WATCH] = settings.notifyStaleDataWatch
+        prefs[Keys.STALE_DATA_MINUTES] = settings.staleDataMinutes.coerceIn(1, 60)
+        prefs[Keys.ALERT_SNOOZE_MINUTES] = settings.alertSnoozeMinutes.coerceIn(0, 30)
+        prefs[Keys.ALERT_LOW_HAPTIC_ENABLED] = settings.alertLowHapticEnabled
+        prefs[Keys.ALERT_HIGH_HAPTIC_ENABLED] = settings.alertHighHapticEnabled
+        prefs[Keys.TREND_STABLE_ENABLED] = settings.trendStableEnabled
+        prefs[Keys.TREND_RISING_PATTERN] = settings.trendRisingPattern.name
+        prefs[Keys.TREND_FALLING_PATTERN] = settings.trendFallingPattern.name
+        prefs[Keys.TREND_STABLE_PATTERN] = settings.trendStablePattern.name
+        settings.disconnectSoundUri?.let { prefs[Keys.DISCONNECT_SOUND_URI] = it } ?: prefs.remove(Keys.DISCONNECT_SOUND_URI)
+        settings.lowGlucoseSoundUri?.let { prefs[Keys.LOW_GLUCOSE_SOUND_URI] = it } ?: prefs.remove(Keys.LOW_GLUCOSE_SOUND_URI)
+        settings.highGlucoseSoundUri?.let { prefs[Keys.HIGH_GLUCOSE_SOUND_URI] = it } ?: prefs.remove(Keys.HIGH_GLUCOSE_SOUND_URI)
+        prefs[Keys.NOTIFICATION_VOLUME] = settings.notificationVolume
+        prefs[Keys.NIGHT_MODE_ENABLED] = settings.nightModeEnabled
+        prefs[Keys.NIGHT_START_TIME] = settings.nightStartTime
+        prefs[Keys.NIGHT_END_TIME] = settings.nightEndTime
+        prefs[Keys.NIGHT_NOTIFICATION_VOLUME] = settings.nightNotificationVolume
+        prefs[Keys.LOG_BACKGROUND_COLOR] = settings.logBackgroundColor.name
+        prefs[Keys.NOTIFICATION_SOUND_DELAY_SECONDS] = settings.notificationSoundDelaySeconds
+        prefs[Keys.PERSISTENT_WAKELOCK_ENABLED] = settings.persistentWakeLockEnabled
+        prefs[Keys.SHOW_INJECTION_SITES] = settings.showInjectionSites
+        prefs[Keys.WIDGET_PRIMARY_THEME] = settings.widgetPrimaryTheme.name
+        prefs[Keys.WIDGET_BG_COLOR] = settings.widgetBgColor.name
+        prefs[Keys.WIDGET_GLUCOSE_COLOR] = settings.widgetGlucoseColor
+        prefs[Keys.COLOR_PICKER_STYLE] = settings.colorPickerStyle
+        prefs[Keys.HIDE_STATUS_HEADER] = settings.hideStatusHeader
+        prefs[Keys.HIDE_CLEAR_ALERTS_BUTTON] = settings.hideClearAlertsButton
+        prefs[Keys.MUTE_PHONE_WHEN_WATCH_CONNECTED] = settings.mutePhoneWhenWatchConnected
+        prefs[Keys.IS_SYNC_ENABLED] = settings.isSyncEnabled
+        prefs[Keys.SHOW_WRIST_STATUS_IN_NOTIFICATION] = settings.showWristStatusInNotification
+        prefs[Keys.WATCH_WRIST_NOTIFY_MODE] = settings.watchWristNotifyMode
+        prefs[Keys.DOSE_BREAKFAST] = settings.doseBreakfast
+        prefs[Keys.DOSE_LUNCH] = settings.doseLunch
+        prefs[Keys.DOSE_DINNER] = settings.doseDinner
+        prefs[Keys.DOSE_NIGHT] = settings.doseNight
+        prefs[Keys.WATCH_NOTIFY_OUT_OF_RANGE] = settings.watchNotifyOutOfRange
+        prefs[Keys.NIGHT_PHONE_NOTIFICATIONS_ENABLED] = settings.nightPhoneNotificationsEnabled
+        prefs[Keys.DATA_SOURCE] = settings.dataSource.name
+        prefs[Keys.XDRIP_STALE_DATA_MINUTES] = settings.xdripStaleDataMinutes.coerceIn(1, 60)
+        prefs[Keys.SHOW_SOURCE_ON_STATUS] = settings.showSourceOnStatus
+        prefs[Keys.SHOW_SOURCE_IN_NOTIFICATION] = settings.showSourceInNotification
+        prefs[Keys.LOW_SOUND_REPEAT_MODE] = repeatMode(settings.lowSoundRepeatMode)
+        prefs[Keys.LOW_SOUND_REPEAT_COUNT] = repeatCount(settings.lowSoundRepeatCount)
+        prefs[Keys.LOW_SOUND_REPEAT_SECONDS] = repeatSeconds(settings.lowSoundRepeatSeconds)
+        prefs[Keys.HIGH_SOUND_REPEAT_MODE] = repeatMode(settings.highSoundRepeatMode)
+        prefs[Keys.HIGH_SOUND_REPEAT_COUNT] = repeatCount(settings.highSoundRepeatCount)
+        prefs[Keys.HIGH_SOUND_REPEAT_SECONDS] = repeatSeconds(settings.highSoundRepeatSeconds)
+        prefs[Keys.DISCONNECT_SOUND_REPEAT_MODE] = repeatMode(settings.disconnectSoundRepeatMode)
+        prefs[Keys.DISCONNECT_SOUND_REPEAT_COUNT] = repeatCount(settings.disconnectSoundRepeatCount)
+        prefs[Keys.DISCONNECT_SOUND_REPEAT_SECONDS] = repeatSeconds(settings.disconnectSoundRepeatSeconds)
+        prefs[Keys.ACCENT_THEME] = settings.accentTheme.name
+        prefs[Keys.HISTORY_TAB_ENABLED] = settings.historyTabEnabled
+        prefs[Keys.HISTORY_RETENTION_DAYS] = allowed(settings.historyRetentionDays, UserSettings.HISTORY_RETENTION_DAYS, 365)
+        prefs[Keys.BOLUS_SUGGESTION_STEP] = allowed(settings.bolusSuggestionStep, UserSettings.BOLUS_SUGGESTION_STEPS, 0.5f)
+        prefs[Keys.NOTIFICATION_SHOW_DELTA] = settings.notificationShowDelta
+        prefs[Keys.NOTIFICATION_CHART_ENABLED] = settings.notificationChartEnabled
+        prefs[Keys.NOTIFICATION_CHART_HOURS] = allowed(settings.notificationChartHours, UserSettings.NOTIFICATION_CHART_HOURS, 3)
+        prefs[Keys.NOTIFICATION_CHART_ALWAYS_VISIBLE] = settings.notificationChartAlwaysVisible
+        prefs[Keys.CHART_INJECTION_LINES] = settings.chartInjectionLines.name
+        prefs[Keys.CHART_INJECTION_TIME_ALWAYS] = settings.chartInjectionTimeAlways
+        prefs[Keys.CHART_SCRUB_ENABLED] = settings.chartScrubEnabled
+        prefs[Keys.CHART_GRID_BASE] = settings.chartGridBaseMgDl.coerceIn(UserSettings.CHART_GRID_BASE_RANGE)
+        prefs[Keys.CHART_GRID_STEP] = settings.chartGridStepMgDl.coerceIn(UserSettings.CHART_GRID_STEP_RANGE)
+        prefs[Keys.MULTIPLIER_WHEEL] = settings.multiplierWheel
+        prefs[Keys.HOME_CHART_RANGE] = allowed(settings.homeChartRange, UserSettings.HOME_CHART_RANGES, 12)
+        prefs[Keys.INSULIN_WHEEL] = settings.insulinWheel
+        prefs[Keys.MEAL_CYCLE_INCLUDES_NIGHT] = settings.mealCycleIncludesNight
+        prefs[Keys.XDRIP_SENSOR_START] = settings.xdripSensorStartMillis.coerceAtLeast(0L)
+        prefs[Keys.XDRIP_SENSOR_LIFETIME_HOURS] = settings.xdripSensorLifetimeHours.coerceIn(1, SensorLife.MAX_LIFETIME_HOURS)
+        prefs[Keys.PATIENT_NAME] = settings.patientName.take(UserSettings.PATIENT_NAME_MAX_LENGTH)
+        prefs[Keys.PATIENT_BIRTH_DATE] = settings.patientBirthDate.takeIf(PatientProfile::isValidBirthDate) ?: ""
     }
 }

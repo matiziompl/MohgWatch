@@ -136,7 +136,7 @@ fun LoginScreen(onLoginSuccess: () -> Unit) {
                         onClick = {
                             scope.launch {
                                 val settingsStore = SettingsStore(context)
-                                settingsStore.saveSettings(settingsStore.getSettings().copy(dataSource = DataSource.XDRIP))
+                                settingsStore.update { it.copy(dataSource = DataSource.XDRIP) }
                                 Diagnostics.record(context, "DATA_SOURCE_SELECTED", "source=XDRIP origin=login")
                                 GlucoseSyncService.start(context)
                                 onLoginSuccess()
@@ -280,7 +280,7 @@ fun LoginScreen(onLoginSuccess: () -> Unit) {
                                                 password = loginPassword
                                             )
                                             val settingsStore = SettingsStore(context)
-                                            settingsStore.saveSettings(settingsStore.getSettings().copy(dataSource = DataSource.LIBRE_LINK_UP))
+                                            settingsStore.update { it.copy(dataSource = DataSource.LIBRE_LINK_UP) }
                                             Diagnostics.record(context, "LOGIN_SUCCESS")
                                             GlucoseSyncService.start(context)
                                             onLoginSuccess()

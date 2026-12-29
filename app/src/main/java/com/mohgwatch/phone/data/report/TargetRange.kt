@@ -11,12 +11,11 @@ internal object TargetRange {
     const val DEFAULT_LOW = 70f
     const val DEFAULT_HIGH = 180f
     const val CONSENSUS_VERY_HIGH = 250f
-    private const val MMOL_FACTOR = 18.0182f
 
     /** Text in [unit] → whole mg/dL, or null when it is not a number. */
     fun parse(text: String, unit: GlucoseUnit): Float? {
         val value = text.trim().replace(',', '.').toFloatOrNull()?.takeIf { it.isFinite() } ?: return null
-        return (if (unit == GlucoseUnit.MMOL_L) value * MMOL_FACTOR else value).roundToInt().toFloat()
+        return (if (unit == GlucoseUnit.MMOL_L) GlucoseFormatter.mmolToMgDl(value) else value).roundToInt().toFloat()
     }
 
     fun format(mgDl: Float, unit: GlucoseUnit): String = when (unit) {

@@ -97,7 +97,7 @@ fun SettingsAccountScreen(onBack: () -> Unit, onNavigateToLogin: () -> Unit) {
                         settingsStatus = "Importuję ustawienia…"
                         try {
                             val toSave = withContext(Dispatchers.IO) {
-                                SettingsExport.forImport(imported, settingsStore.getSettings()).also { settingsStore.saveSettings(it) }
+                                settingsStore.update { SettingsExport.forImport(imported, it) }
                             }
                             saved = true
                             if (!toSave.isSyncEnabled) {
@@ -156,7 +156,7 @@ fun SettingsAccountScreen(onBack: () -> Unit, onNavigateToLogin: () -> Unit) {
         ) {
             val current = settings
             if (current != null) {
-                PatientProfileCard(current) { change -> scope.launch { settingsStore.saveSettings(change(settingsStore.getSettings())) } }
+                PatientProfileCard(current) { change -> scope.launch { settingsStore.update(change) } }
                 Spacer(modifier = Modifier.height(16.dp))
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -185,8 +185,7 @@ fun SettingsAccountScreen(onBack: () -> Unit, onNavigateToLogin: () -> Unit) {
                                             return@selectable
                                         }
                                         scope.launch {
-                                            val updated = settingsStore.getSettings().copy(dataSource = option)
-                                            settingsStore.saveSettings(updated)
+                                            val updated = settingsStore.update { it.copy(dataSource = option) }
                                             Diagnostics.record(context, "DATA_SOURCE_SELECTED", "source=${option.name} origin=profile")
                                             DataLayerSender(context).sendSettings(updated)
                                             if (updated.isSyncEnabled) GlucoseSyncService.forceSync(context)
@@ -277,7 +276,7 @@ fun SettingsAccountScreen(onBack: () -> Unit, onNavigateToLogin: () -> Unit) {
                 }
                 Spacer(modifier = Modifier.height(16.dp))
                 settings?.let { current ->
-                    XDripSensorCard(current) { change -> scope.launch { settingsStore.saveSettings(change(settingsStore.getSettings())) } }
+                    XDripSensorCard(current) { change -> scope.launch { settingsStore.update(change) } }
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))

@@ -61,8 +61,7 @@ internal object SettingsExport {
             }
             require(homeChartRange in UserSettings.HOME_CHART_RANGES) { "Invalid home chart range" }
             require(xdripSensorStartMillis >= 0L && xdripSensorLifetimeHours in 1..SensorLife.MAX_LIFETIME_HOURS) { "Invalid sensor life" }
-            val time = Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]")
-            require(time.matches(nightStartTime) && time.matches(nightEndTime))
+            require(NIGHT_TIME.matches(nightStartTime) && NIGHT_TIME.matches(nightEndTime))
         }
         return settings
     }

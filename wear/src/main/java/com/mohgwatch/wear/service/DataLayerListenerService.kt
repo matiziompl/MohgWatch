@@ -63,7 +63,6 @@ class DataLayerListenerService : WearableListenerService() {
                     DataLayerPaths.TEST_READING -> WatchTestReading.receive(readingOf(event), System.currentTimeMillis())
                     DataLayerPaths.GLUCOSE_HISTORY -> handleGlucoseHistory(event)
                     DataLayerPaths.SETTINGS -> handleSettings(event)
-                    DataLayerPaths.CONNECTION_STATUS -> handleConnectionStatus(event)
                     DataLayerPaths.HAPTIC_ALERT -> handleHapticAlert(event)
                 }
             } catch (e: Exception) {
@@ -167,13 +166,6 @@ class DataLayerListenerService : WearableListenerService() {
             WatchStaleDataMonitor.refresh(this@DataLayerListenerService)
             requestTileUpdate()
         }
-    }
-
-    private fun handleConnectionStatus(event: DataEvent) {
-        val dataMap = DataMapItem.fromDataItem(event.dataItem).dataMap
-        val connected = dataMap.getBoolean(DataLayerPaths.Keys.IS_CONNECTED)
-        val lastSync = dataMap.getLong(DataLayerPaths.Keys.LAST_SYNC)
-        Log.d(TAG, "Status połączenia: connected=$connected, lastSync=$lastSync")
     }
 
     private fun requestComplicationUpdate() {

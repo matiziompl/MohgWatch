@@ -25,7 +25,7 @@ private fun rememberSettingsEditor(): Pair<UserSettings?, ((UserSettings) -> Use
     val scope = rememberCoroutineScope()
     val store = remember { SettingsStore(context) }
     val loaded by store.settingsFlow.collectAsState(initial = null)
-    return loaded to { change -> scope.launch { store.saveSettings(change(store.getSettings())) } }
+    return loaded to { change -> scope.launch { store.update(change) } }
 }
 
 /** Appearance → Home tab: the tab itself and its chart. */

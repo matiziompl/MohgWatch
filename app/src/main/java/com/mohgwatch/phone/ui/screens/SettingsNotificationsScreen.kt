@@ -32,6 +32,7 @@ import com.mohgwatch.core.model.UserSettings
 import com.mohgwatch.phone.data.SettingsStore
 import com.mohgwatch.phone.ui.components.SettingsCard
 import com.mohgwatch.phone.ui.components.SettingsPage
+import java.time.LocalTime
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -65,10 +66,9 @@ fun SettingsNotificationsScreen(
         if (currentSettings == null) {
             CircularProgressIndicator()
         } else {
-            val latestSettings by rememberUpdatedState(currentSettings)
-            fun save(updated: UserSettings, syncWithWatch: Boolean = false) {
+            fun save(syncWithWatch: Boolean = false, change: (UserSettings) -> UserSettings) {
                 scope.launch {
-                    settingsStore.saveSettings(updated)
+                    val updated = settingsStore.update(change)
                     if (syncWithWatch) dataLayerSender.sendSettings(updated)
                 }
             }
@@ -77,21 +77,21 @@ fun SettingsNotificationsScreen(
                 if (result.resultCode == Activity.RESULT_OK) {
                     @Suppress("DEPRECATION")
                     val uri = result.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
-                    save(latestSettings.copy(disconnectSoundUri = uri?.toString()))
+                    save { it.copy(disconnectSoundUri = uri?.toString()) }
                 }
             }
             val lowGlucoseSoundLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
                 if (result.resultCode == Activity.RESULT_OK) {
                     @Suppress("DEPRECATION")
                     val uri = result.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
-                    save(latestSettings.copy(lowGlucoseSoundUri = uri?.toString()))
+                    save { it.copy(lowGlucoseSoundUri = uri?.toString()) }
                 }
             }
             val highGlucoseSoundLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
                 if (result.resultCode == Activity.RESULT_OK) {
                     @Suppress("DEPRECATION")
                     val uri = result.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
-                    save(latestSettings.copy(highGlucoseSoundUri = uri?.toString()))
+                    save { it.copy(highGlucoseSoundUri = uri?.toString()) }
                 }
             }
 
@@ -102,14 +102,14 @@ fun SettingsNotificationsScreen(
                             title = "Alarmy poza zakresem",
                             description = "Włącz alarmy telefonu i zegarka po przekroczeniu progów z Ustawienia → Glukoza i progi.",
                             checked = currentSettings.notifyOutOfRange,
-                            onCheckedChange = { save(currentSettings.copy(notifyOutOfRange = it), true) }
+                            onCheckedChange = { checked -> save(syncWithWatch = true) { it.copy(notifyOutOfRange = checked) } }
                         )
                         HorizontalDivider(Modifier.padding(vertical = 16.dp))
                         NotificationToggle(
                             title = "Zwykłe powiadomienia na zegarku",
                             description = "Wyświetlaj powiadomienie z odczytem glukozy na zegarku. Wibracje można ustawić osobno.",
                             checked = currentSettings.watchNotifyOutOfRange,
-                            onCheckedChange = { save(currentSettings.copy(watchNotifyOutOfRange = it), true) }
+                            onCheckedChange = { checked -> save(syncWithWatch = true) { it.copy(watchNotifyOutOfRange = checked) } }
                         )
                         Spacer(Modifier.height(16.dp))
                         OutlinedButton(onClick = onChangeThresholds, modifier = Modifier.fillMaxWidth()) {
@@ -144,12 +144,13 @@ fun SettingsNotificationsScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(direction.label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                                 Switch(checked = enabled, onCheckedChange = { checked ->
-                                    val updated = when (direction) {
-                                        TrendDirection.RISING -> currentSettings.copy(alertHighHapticEnabled = checked)
-                                        TrendDirection.FALLING -> currentSettings.copy(alertLowHapticEnabled = checked)
-                                        TrendDirection.STABLE -> currentSettings.copy(trendStableEnabled = checked)
+                                    save(syncWithWatch = true) {
+                                        when (direction) {
+                                            TrendDirection.RISING -> it.copy(alertHighHapticEnabled = checked)
+                                            TrendDirection.FALLING -> it.copy(alertLowHapticEnabled = checked)
+                                            TrendDirection.STABLE -> it.copy(trendStableEnabled = checked)
+                                        }
                                     }
-                                    save(updated, true)
                                 })
                             }
                             TrendVibrationPattern.entries.forEach { pattern ->
@@ -160,12 +161,13 @@ fun SettingsNotificationsScreen(
                                         enabled = enabled || direction != TrendDirection.STABLE,
                                         role = Role.RadioButton,
                                         onClick = {
-                                            val updated = when (direction) {
-                                                TrendDirection.RISING -> currentSettings.copy(trendRisingPattern = pattern)
-                                                TrendDirection.FALLING -> currentSettings.copy(trendFallingPattern = pattern)
-                                                TrendDirection.STABLE -> currentSettings.copy(trendStablePattern = pattern)
+                                            save(syncWithWatch = true) {
+                                                when (direction) {
+                                                    TrendDirection.RISING -> it.copy(trendRisingPattern = pattern)
+                                                    TrendDirection.FALLING -> it.copy(trendFallingPattern = pattern)
+                                                    TrendDirection.STABLE -> it.copy(trendStablePattern = pattern)
+                                                }
                                             }
-                                            save(updated, true)
                                         }
                                     ),
                                     verticalAlignment = Alignment.CenterVertically
@@ -199,13 +201,13 @@ fun SettingsNotificationsScreen(
                             SoundPickerButton("Wybierz dźwięk dla niskiego cukru") {
                                 launchRingtonePicker(lowGlucoseSoundLauncher, currentSettings.lowGlucoseSoundUri)
                             }
-                            SoundRepeatControl(AlarmSoundType.LOW, currentSettings) { save(it) }
+                            SoundRepeatControl(AlarmSoundType.LOW, currentSettings) { save(change = it) }
                         }
                         SettingsCard {
                             SoundPickerButton("Wybierz dźwięk dla wysokiego cukru") {
                                 launchRingtonePicker(highGlucoseSoundLauncher, currentSettings.highGlucoseSoundUri)
                             }
-                            SoundRepeatControl(AlarmSoundType.HIGH, currentSettings) { save(it) }
+                            SoundRepeatControl(AlarmSoundType.HIGH, currentSettings) { save(change = it) }
                         }
                     } else {
                         SettingsCard {
@@ -219,7 +221,7 @@ fun SettingsNotificationsScreen(
                             SoundPickerButton("Wybierz dźwięk rozłączenia") {
                                 launchRingtonePicker(disconnectSoundLauncher, currentSettings.disconnectSoundUri)
                             }
-                            SoundRepeatControl(AlarmSoundType.DISCONNECT, currentSettings) { save(it) }
+                            SoundRepeatControl(AlarmSoundType.DISCONNECT, currentSettings) { save(change = it) }
                         }
                     }
                     Text("Powtarzanie dotyczy jednego alarmu: dźwięk gra kolejno do wybranej liczby odtworzeń albo do upływu czasu, najdłużej ${SoundRepeat.MAX_SECONDS / 60} min. Przerywają go „Przerwij wszystkie alerty”, wyciszenie, „Pomiń”, przycisk na zegarku oraz założenie zegarka, jeśli wtedy telefon ma milczeć. Testy dźwięków używają tych ustawień.",
@@ -233,7 +235,7 @@ fun SettingsNotificationsScreen(
                             Text("${(volume * 100).roundToInt()}%", fontWeight = FontWeight.Bold)
                         }
                         Slider(value = volume, onValueChange = { volume = it },
-                            onValueChangeFinished = { save(currentSettings.copy(notificationVolume = volume)) },
+                            onValueChangeFinished = { save { it.copy(notificationVolume = volume) } },
                             valueRange = 0f..1f, steps = 99)
                     }
                     SettingsCard {
@@ -250,7 +252,7 @@ fun SettingsNotificationsScreen(
                             Text("$delaySeconds s", fontWeight = FontWeight.Bold)
                         }
                         Slider(value = delaySeconds.toFloat(), onValueChange = { delaySeconds = it.roundToInt() },
-                            onValueChangeFinished = { save(currentSettings.copy(notificationSoundDelaySeconds = delaySeconds)) },
+                            onValueChangeFinished = { save { it.copy(notificationSoundDelaySeconds = delaySeconds) } },
                             valueRange = 0f..30f, steps = 29)
                         Spacer(Modifier.height(16.dp))
                         OutlinedButton(onClick = onTestSounds, modifier = Modifier.fillMaxWidth()) {
@@ -262,16 +264,22 @@ fun SettingsNotificationsScreen(
                 NotificationSettingsSection.NIGHT -> {
                     SettingsCard {
                         NotificationToggle("Tryb nocny głośności", checked = currentSettings.nightModeEnabled,
-                            onCheckedChange = { save(currentSettings.copy(nightModeEnabled = it)) })
+                            onCheckedChange = { checked -> save { it.copy(nightModeEnabled = checked) } })
                         if (currentSettings.nightModeEnabled) {
+                            /** Which end is being picked: true is "Od", false is "Do", null is none. */
+                            var pickingStart by remember { mutableStateOf<Boolean?>(null) }
+                            pickingStart?.let { start ->
+                                val shown = LocalTime.parse(if (start) currentSettings.nightStartTime else currentSettings.nightEndTime)
+                                TimePickDialog(shown.hour, shown.minute, onDismiss = { pickingStart = null }) { hour, minute ->
+                                    pickingStart = null
+                                    val time = LocalTime.of(hour, minute).toString()
+                                    save { if (start) it.copy(nightStartTime = time) else it.copy(nightEndTime = time) }
+                                }
+                            }
                             Spacer(Modifier.height(16.dp))
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                OutlinedTextField(value = currentSettings.nightStartTime,
-                                    onValueChange = { save(currentSettings.copy(nightStartTime = it)) },
-                                    label = { Text("Od (HH:mm)") }, modifier = Modifier.weight(1f), singleLine = true)
-                                OutlinedTextField(value = currentSettings.nightEndTime,
-                                    onValueChange = { save(currentSettings.copy(nightEndTime = it)) },
-                                    label = { Text("Do (HH:mm)") }, modifier = Modifier.weight(1f), singleLine = true)
+                                TapField(currentSettings.nightStartTime, "Od", null, Modifier.weight(1f)) { pickingStart = true }
+                                TapField(currentSettings.nightEndTime, "Do", null, Modifier.weight(1f)) { pickingStart = false }
                             }
                             Spacer(Modifier.height(24.dp))
                             var nightVolume by remember(currentSettings.nightNotificationVolume) {
@@ -282,7 +290,7 @@ fun SettingsNotificationsScreen(
                                 Text("${(nightVolume * 100).roundToInt()}%", fontWeight = FontWeight.Bold)
                             }
                             Slider(value = nightVolume, onValueChange = { nightVolume = it },
-                                onValueChangeFinished = { save(currentSettings.copy(nightNotificationVolume = nightVolume)) },
+                                onValueChangeFinished = { save { it.copy(nightNotificationVolume = nightVolume) } },
                                 valueRange = 0f..1f, steps = 99)
                         }
                     }
@@ -292,7 +300,7 @@ fun SettingsNotificationsScreen(
                                 title = "Zwykłe powiadomienia telefonu w nocy",
                                 description = "Odtwarzaj alerty telefonu w czasie nocy nawet wtedy, gdy zegarek jest założony na ręku (pomija wyciszanie przez zegarek).",
                                 checked = currentSettings.nightPhoneNotificationsEnabled,
-                                onCheckedChange = { save(currentSettings.copy(nightPhoneNotificationsEnabled = it)) }
+                                onCheckedChange = { checked -> save { it.copy(nightPhoneNotificationsEnabled = checked) } }
                             )
                         }
                     }
@@ -304,7 +312,7 @@ fun SettingsNotificationsScreen(
                             title = "Rozłączenie / Błędy sieci",
                             description = "Informacja o braku nowych odczytów. Dźwięk respektuje ustawienia „Nadgarstek i wyciszanie”, tak jak alarmy glukozy. Szczegóły błędów pozostają w diagnostyce.",
                             checked = currentSettings.notifyDisconnect,
-                            onCheckedChange = { save(currentSettings.copy(notifyDisconnect = it)) }
+                            onCheckedChange = { checked -> save { it.copy(notifyDisconnect = checked) } }
                         )
                     }
                     SettingsCard {
@@ -319,7 +327,7 @@ fun SettingsNotificationsScreen(
                             onValueChange = { staleMinutes = it },
                             onValueChangeFinished = {
                                 val minutes = staleMinutes.roundToInt().coerceIn(1, 60)
-                                save(if (xdrip) latestSettings.copy(xdripStaleDataMinutes = minutes) else latestSettings.copy(staleDataMinutes = minutes), true)
+                                save(syncWithWatch = true) { if (xdrip) it.copy(xdripStaleDataMinutes = minutes) else it.copy(staleDataMinutes = minutes) }
                             },
                             valueRange = 1f..60f,
                             steps = 58
@@ -334,7 +342,7 @@ fun SettingsNotificationsScreen(
                             title = "Brak nowych danych na zegarku",
                             description = "Powiadom na zegarku po upływie wybranego limitu aktualności. Zegarek sprawdza to także bez telefonu.",
                             checked = currentSettings.notifyStaleDataWatch,
-                            onCheckedChange = { save(currentSettings.copy(notifyStaleDataWatch = it), true) }
+                            onCheckedChange = { checked -> save(syncWithWatch = true) { it.copy(notifyStaleDataWatch = checked) } }
                         )
                         Spacer(Modifier.height(16.dp))
                         OutlinedButton(onClick = onOpenDiagnostics, modifier = Modifier.fillMaxWidth()) {
@@ -363,7 +371,7 @@ fun SettingsNotificationsScreen(
                             title = "Powiadomienia na zegarku o zdjęciu z ręki",
                             description = "Wysyłaj powiadomienie na zegarek informujące o zdjęciu zegarka z ręki.",
                             checked = watchWristEnabled,
-                            onCheckedChange = { save(currentSettings.copy(watchWristNotifyMode = if (it) "both" else "none"), true) }
+                            onCheckedChange = { checked -> save(syncWithWatch = true) { it.copy(watchWristNotifyMode = if (checked) "both" else "none") } }
                         )
                         if (watchWristEnabled) {
                             Spacer(Modifier.height(8.dp))
@@ -372,7 +380,7 @@ fun SettingsNotificationsScreen(
                                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(
                                     selected = currentSettings.watchWristNotifyMode == mode,
                                     role = Role.RadioButton,
-                                    onClick = { save(currentSettings.copy(watchWristNotifyMode = mode), true) }
+                                    onClick = { save(syncWithWatch = true) { it.copy(watchWristNotifyMode = mode) } }
                                 ), verticalAlignment = Alignment.CenterVertically) {
                                     RadioButton(selected = currentSettings.watchWristNotifyMode == mode, onClick = null)
                                     Text(label)
@@ -385,7 +393,7 @@ fun SettingsNotificationsScreen(
                             title = "Wycisz telefon przy obecności zegarka",
                             description = "Telefon milczy tylko wtedy, gdy zegarek jest połączony, założony na ręku i potwierdzi wibrację tego alarmu. W przeciwnym razie telefon zadzwoni.",
                             checked = currentSettings.mutePhoneWhenWatchConnected,
-                            onCheckedChange = { save(currentSettings.copy(mutePhoneWhenWatchConnected = it)) }
+                            onCheckedChange = { checked -> save { it.copy(mutePhoneWhenWatchConnected = checked) } }
                         )
                     }
                 }
@@ -416,14 +424,14 @@ private fun NotificationToggle(
 
 /** Repetition of one alarm sound: whole plays or a looping duration (the last play may be cut short). */
 @Composable
-private fun SoundRepeatControl(type: AlarmSoundType, settings: UserSettings, onChange: (UserSettings) -> Unit) {
+private fun SoundRepeatControl(type: AlarmSoundType, settings: UserSettings, onChange: ((UserSettings) -> UserSettings) -> Unit) {
     val repeat = settings.soundRepeat(type)
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(SoundRepeat.COUNT to "Liczba odtworzeń", SoundRepeat.DURATION to "Czas trwania").forEach { (mode, label) ->
                 FilterChip(
                     selected = repeat.mode == mode,
-                    onClick = { onChange(settings.withSoundRepeat(type, repeat.copy(mode = mode))) },
+                    onClick = { onChange { it.withSoundRepeat(type, it.soundRepeat(type).copy(mode = mode)) } },
                     label = { Text(label) },
                     modifier = Modifier.weight(1f)
                 )
@@ -436,7 +444,7 @@ private fun SoundRepeatControl(type: AlarmSoundType, settings: UserSettings, onC
                 Text("${seconds.roundToInt()} s", fontWeight = FontWeight.Bold)
             }
             Slider(value = seconds, onValueChange = { seconds = it },
-                onValueChangeFinished = { onChange(settings.withSoundRepeat(type, repeat.copy(seconds = seconds.roundToInt()))) },
+                onValueChangeFinished = { onChange { it.withSoundRepeat(type, it.soundRepeat(type).copy(seconds = seconds.roundToInt())) } },
                 valueRange = SoundRepeat.MIN_SECONDS.toFloat()..SoundRepeat.MAX_SECONDS.toFloat(),
                 steps = (SoundRepeat.MAX_SECONDS - SoundRepeat.MIN_SECONDS) / SoundRepeat.SECONDS_STEP - 1)
         } else {
@@ -446,7 +454,7 @@ private fun SoundRepeatControl(type: AlarmSoundType, settings: UserSettings, onC
                 Text("${count.roundToInt()}×", fontWeight = FontWeight.Bold)
             }
             Slider(value = count, onValueChange = { count = it },
-                onValueChangeFinished = { onChange(settings.withSoundRepeat(type, repeat.copy(count = count.roundToInt()))) },
+                onValueChangeFinished = { onChange { it.withSoundRepeat(type, it.soundRepeat(type).copy(count = count.roundToInt())) } },
                 valueRange = SoundRepeat.MIN_COUNT.toFloat()..SoundRepeat.MAX_COUNT.toFloat(),
                 steps = SoundRepeat.MAX_COUNT - SoundRepeat.MIN_COUNT - 1)
         }
@@ -466,7 +474,7 @@ private fun launchRingtonePicker(launcher: ActivityResultLauncher<Intent>, exist
     val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
         putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION or RingtoneManager.TYPE_ALARM)
         putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
+        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
         existingUri?.let { putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(it)) }
     }
     launcher.launch(intent)

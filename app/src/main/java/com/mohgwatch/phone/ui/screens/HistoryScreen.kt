@@ -79,6 +79,9 @@ private const val DAY_RANGE = 0
 internal fun dayBounds(day: LocalDate): Pair<Long, Long> =
     day.atStartOfDay(historyZone).toInstant().toEpochMilli() to day.plusDays(1).atStartOfDay(historyZone).toInstant().toEpochMilli()
 
+/** Queries include both ends, so a day stops 1 ms before the next one; a rolling window includes its last instant. */
+internal fun lastShownMillis(end: Long, dayMode: Boolean): Long = if (dayMode) end - 1 else end
+
 @Composable
 internal fun formatDay(day: LocalDate): String =
     day.format(DateTimeFormatter.ofPattern("EEEE, dd.MM.yyyy", Locale.forLanguageTag(tr("pl", "en"))))
@@ -120,11 +123,13 @@ fun HistoryScreen() {
     val source = SourceCode.of(settings.dataSource)
     val latest by GlucoseSyncState.latestReading.collectAsState()
 
-    val readings by produceState(emptyList<GlucoseRecord>(), source, start, end) {
-        dao.readings(source, start, end).collect { value = it }
+    val lastShown = lastShownMillis(end, dayMode)
+
+    val readings by produceState(emptyList<GlucoseRecord>(), source, start, lastShown) {
+        dao.readings(source, start, lastShown).collect { value = it }
     }
-    val injections by produceState(emptyList<Injection>(), start, end) {
-        dao.injections(start, end).collect { value = it }
+    val injections by produceState(emptyList<Injection>(), start, lastShown) {
+        dao.injections(start, lastShown).collect { value = it }
     }
 
     var adding by remember { mutableStateOf<InjectionDraft?>(null) }
@@ -289,7 +294,7 @@ internal fun InjectionRow(injection: Injection, onEdit: () -> Unit, onDelete: ()
 @Composable
 internal fun injectionSummary(injection: Injection): String = listOfNotNull(
     "${HistoryCsv.decimal(injection.insulinUnits, 2)} ${tr("j", "u")}",
-    injection.carbsGrams?.let { "${HistoryCsv.decimal(it, 1)} g" },
+    injection.carbsGrams?.let { "${HistoryCsv.decimal(it, 2)} g" },
     injection.multiplier?.let { "× ${HistoryCsv.decimal(it, 2)}" }
 ).joinToString(" · ")
 

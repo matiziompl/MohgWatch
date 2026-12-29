@@ -37,8 +37,7 @@ internal fun DemoReadingTest() {
                     visibilityError = false
                     scope.launch {
                         try {
-                            val updated = settingsStore.getSettings().copy(showDemoButton = visible)
-                            settingsStore.saveSettings(updated)
+                            val updated = settingsStore.update { it.copy(showDemoButton = visible) }
                             dataLayerSender.sendSettings(updated)
                         } catch (cancelled: CancellationException) {
                             throw cancelled

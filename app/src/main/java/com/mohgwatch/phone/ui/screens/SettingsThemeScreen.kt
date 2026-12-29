@@ -85,8 +85,7 @@ fun SettingsThemeScreen(
                                     selected = settings.language == code,
                                     onClick = {
                                         scope.launch {
-                                            val newSettings = settings.copy(language = code)
-                                            settingsStore.saveSettings(newSettings)
+                                            val newSettings = settingsStore.update { it.copy(language = code) }
                                             dataLayerSender.sendSettings(newSettings)
                                         }
                                     },
@@ -114,8 +113,7 @@ fun SettingsThemeScreen(
                                     selected = settings.themeMode == mode,
                                     onClick = {
                                         scope.launch {
-                                            val newSettings = settings.copy(themeMode = mode)
-                                            settingsStore.saveSettings(newSettings)
+                                            settingsStore.update { it.copy(themeMode = mode) }
                                         }
                                     },
                                     label = { Text(mode.label) },
@@ -141,8 +139,7 @@ fun SettingsThemeScreen(
                             onSelect = { selectedName ->
                                 val theme = try { AppTheme.valueOf(selectedName) } catch (e: Exception) { AppTheme.DEFAULT }
                                 scope.launch {
-                                    val newSettings = settings.copy(appTheme = theme)
-                                    settingsStore.saveSettings(newSettings)
+                                    settingsStore.update { it.copy(appTheme = theme) }
                                 }
                             }
                         )
@@ -170,7 +167,7 @@ fun SettingsThemeScreen(
                             mode = settings.colorPickerStyle,
                             onSelect = { selectedName ->
                                 val theme = runCatching { AppTheme.valueOf(selectedName) }.getOrDefault(AppTheme.MATCH_BACKGROUND)
-                                scope.launch { settingsStore.saveSettings(settings.copy(accentTheme = theme)) }
+                                scope.launch { settingsStore.update { it.copy(accentTheme = theme) } }
                             }
                         )
 
@@ -191,8 +188,7 @@ fun SettingsThemeScreen(
                             onSelect = { selectedName ->
                                 val bg = try { LogBgColor.valueOf(selectedName) } catch (e: Exception) { LogBgColor.WHITE }
                                 scope.launch {
-                                    val newSettings = settings.copy(logBackgroundColor = bg)
-                                    settingsStore.saveSettings(newSettings)
+                                    settingsStore.update { it.copy(logBackgroundColor = bg) }
                                 }
                             }
                         )
@@ -236,8 +232,7 @@ fun SettingsThemeScreen(
                                         text = { Text(label) },
                                         onClick = {
                                             scope.launch {
-                                                val newSettings = settings.copy(colorPickerStyle = key)
-                                                settingsStore.saveSettings(newSettings)
+                                                settingsStore.update { it.copy(colorPickerStyle = key) }
                                             }
                                             pickerStyleExpanded = false
                                         }
@@ -260,21 +255,21 @@ fun SettingsThemeScreen(
                             description = tr("Ukrywa tytuł 'Status Glukozy' i dopasowuje układ, aby wszystko mieściło się na ekranie bez przewijania",
                                 "Hides the 'Glucose Status' title so everything fits on screen without scrolling"),
                             checked = settings.hideStatusHeader
-                        ) { checked -> scope.launch { settingsStore.saveSettings(settings.copy(hideStatusHeader = checked)) } }
+                        ) { checked -> scope.launch { settingsStore.update { it.copy(hideStatusHeader = checked) } } }
                         HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
                         StatusToggle(
                             title = tr("Pokazuj źródło danych", "Show data source"),
                             description = tr("Nazwa źródła (LibreLinkUp lub xDrip+) nad ostatnim odczytem. Komunikaty o braku danych zawsze ją podają.",
                                 "Source name (LibreLinkUp or xDrip+) above the last reading. Missing-data messages always include it."),
                             checked = settings.showSourceOnStatus
-                        ) { checked -> scope.launch { settingsStore.saveSettings(settings.copy(showSourceOnStatus = checked)) } }
+                        ) { checked -> scope.launch { settingsStore.update { it.copy(showSourceOnStatus = checked) } } }
                         HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
                         StatusToggle(
                             title = tr("Ukryj przycisk „Przerwij wszystkie alerty”", "Hide “Stop all alerts” button"),
                             description = tr("Przycisk usuwa wszystkie powiadomienia i zatrzymuje dźwięk, także alarmy rozłączenia i braku danych, których wyciszanie nie obejmuje",
                                 "The button clears all notifications and stops sound, including disconnection and missing-data alarms that snoozing does not cover"),
                             checked = settings.hideClearAlertsButton
-                        ) { checked -> scope.launch { settingsStore.saveSettings(settings.copy(hideClearAlertsButton = checked)) } }
+                        ) { checked -> scope.launch { settingsStore.update { it.copy(hideClearAlertsButton = checked) } } }
                     }
                 }
             }
@@ -304,8 +299,7 @@ fun SettingsThemeScreen(
                             onSelect = { selectedName ->
                                 val theme = try { AppTheme.valueOf(selectedName) } catch (e: Exception) { AppTheme.DEFAULT }
                                 scope.launch {
-                                    val newSettings = settings.copy(widgetPrimaryTheme = theme)
-                                    settingsStore.saveSettings(newSettings)
+                                    settingsStore.update { it.copy(widgetPrimaryTheme = theme) }
                                     WidgetUpdateHelper.updateAllWidgets(context)
                                 }
                             }
@@ -328,8 +322,7 @@ fun SettingsThemeScreen(
                             onSelect = { selectedName ->
                                 val bg = try { WidgetBgColor.valueOf(selectedName) } catch (e: Exception) { WidgetBgColor.SYSTEM }
                                 scope.launch {
-                                    val newSettings = settings.copy(widgetBgColor = bg)
-                                    settingsStore.saveSettings(newSettings)
+                                    settingsStore.update { it.copy(widgetBgColor = bg) }
                                     WidgetUpdateHelper.updateAllWidgets(context)
                                 }
                             }
@@ -366,8 +359,7 @@ fun SettingsThemeScreen(
                             mode = settings.colorPickerStyle,
                             onSelect = { selectedKey ->
                                 scope.launch {
-                                    val newSettings = settings.copy(widgetGlucoseColor = selectedKey)
-                                    settingsStore.saveSettings(newSettings)
+                                    settingsStore.update { it.copy(widgetGlucoseColor = selectedKey) }
                                     WidgetUpdateHelper.updateAllWidgets(context)
                                 }
                             }

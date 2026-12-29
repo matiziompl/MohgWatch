@@ -1,5 +1,6 @@
 package com.mohgwatch.phone.data.report
 
+import com.mohgwatch.core.util.GlucoseFormatter
 import com.mohgwatch.phone.data.history.GlucoseRecord
 import com.mohgwatch.phone.data.history.Injection
 import com.mohgwatch.phone.data.history.InjectionType
@@ -99,7 +100,7 @@ internal class ReportStats(val input: ReportInput) {
     val cv: Float get() = sd / mean * 100f
     /** Glucose Management Indicator in % (Bergenstal 2018). */
     val gmiPercent: Float get() = 3.31f + 0.02392f * mean
-    val gmiMmolMol: Float get() = 12.71f + 4.70587f * (mean / MMOL_FACTOR)
+    val gmiMmolMol: Float get() = 12.71f + 4.70587f * GlucoseFormatter.mgDlToMmol(mean)
     /** Share of the counted time with a reading, in %. */
     val coveragePercent: Double by lazy {
         val counted = days.sumOf { it.countedSlots }
@@ -272,7 +273,6 @@ internal class ReportStats(val input: ReportInput) {
         const val HOLD_MS = 16 * 60_000L
         const val VERY_LOW = 54f
         const val LOW_EVENT_MINUTES = 15
-        const val MMOL_FACTOR = 18.0182f
         const val POST_MEAL_MS = 2 * 3_600_000L
         const val MEAL_CURVE_BEFORE_MS = 3_600_000L
         const val MEAL_CURVE_AFTER_MS = 3 * 3_600_000L

@@ -7,7 +7,6 @@ object DataLayerPaths {
     const val GLUCOSE_DATA = "/mohgwatch/glucose"
     const val GLUCOSE_HISTORY = "/mohgwatch/glucose_history"
     const val SETTINGS = "/mohgwatch/settings"
-    const val CONNECTION_STATUS = "/mohgwatch/connection_status"
     const val HAPTIC_ALERT = "/mohgwatch/haptic_alert"
     const val WRIST_STATUS = "/mohgwatch/wrist_status"
     const val REQUEST_WRIST_CHECK = "/mohgwatch/request_wrist_check"
@@ -58,10 +57,6 @@ object DataLayerPaths {
         const val HISTORY_TRENDS = "history_trends"
         /** Hash of the phone's source and account; the watch clears its chart when it changes. */
         const val HISTORY_SOURCE = "history_source"
-
-        // Connection
-        const val IS_CONNECTED = "is_connected"
-        const val LAST_SYNC = "last_sync"
 
         // Unique update key (forces DataLayer to propagate even if values are same)
         const val UPDATE_ID = "update_id"

@@ -16,35 +16,30 @@ import androidx.glance.layout.*
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import com.mohgwatch.core.model.GlucoseReading
-import com.mohgwatch.core.model.UserSettings
 import com.mohgwatch.core.util.GlucoseFormatter
 import com.mohgwatch.core.util.InjectionSiteHelper
 import com.mohgwatch.phone.MainActivity
-import com.mohgwatch.phone.data.SettingsStore
-import com.mohgwatch.phone.service.GlucoseSyncState
-import kotlinx.coroutines.flow.first
 
 class CompactBarWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val reading = GlucoseSyncState.latestReading.value
-        val settings = SettingsStore(context).settingsFlow.first()
+        val initial = GlucoseWidgetState.load(context)
         val todayIndex = InjectionSiteHelper.getTodayCycleIndex()
 
         provideContent {
-            WidgetContent(reading, todayIndex, settings)
+            WidgetContent(GlucoseWidgetState.current(context, initial), todayIndex)
         }
     }
 
     @Composable
     private fun WidgetContent(
-        reading: GlucoseReading?,
-        todayIndex: Int,
-        settings: UserSettings
+        state: GlucoseWidgetState,
+        todayIndex: Int
     ) {
+        val reading = state.reading
+        val settings = state.settings
         val surfaceColor = WidgetThemeHelper.surface(settings.widgetBgColor)
-        val primaryColor = WidgetThemeHelper.primary(settings.widgetPrimaryTheme, reading, settings)
+        val primaryColor = WidgetThemeHelper.primary(settings.widgetPrimaryTheme, state.freshReading, settings)
 
         Row(
             modifier = GlanceModifier
@@ -55,7 +50,7 @@ class CompactBarWidget : GlanceAppWidget() {
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (reading != null) {
-                val gluColor = WidgetThemeHelper.glucoseColor(reading, settings)
+                val gluColor = WidgetThemeHelper.glucoseColor(state.freshReading, settings)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = GlucoseFormatter.format(reading.value, settings.unit),
@@ -110,7 +105,7 @@ class CompactBarWidget : GlanceAppWidget() {
                 Spacer(modifier = GlanceModifier.width(6.dp))
 
                 Text(
-                    text = GlucoseFormatter.formatMinutesAgo(reading.getMinutesAgo()),
+                    text = state.timeText,
                     style = TextStyle(color = primaryColor, fontSize = 11.sp, fontWeight = FontWeight.Normal)
                 )
             } else {

@@ -25,13 +25,8 @@ import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import com.mohgwatch.core.model.GlucoseReading
-import com.mohgwatch.core.model.UserSettings
 import com.mohgwatch.core.util.GlucoseFormatter
 import com.mohgwatch.core.util.InjectionSiteHelper
-import com.mohgwatch.phone.data.SettingsStore
-import com.mohgwatch.phone.service.GlucoseSyncState
-import kotlinx.coroutines.flow.first
 
 class CombinedWidget : GlanceAppWidget() {
 
@@ -42,26 +37,26 @@ class CombinedWidget : GlanceAppWidget() {
     }
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val reading = GlucoseSyncState.latestReading.value
-        val settings = SettingsStore(context).settingsFlow.first()
+        val initial = GlucoseWidgetState.load(context)
         val todayIndex = InjectionSiteHelper.getTodayCycleIndex()
 
         provideContent {
             val prefs = currentState<Preferences>()
             val showSites = prefs[SHOW_SITES_KEY] ?: false
-            WidgetContent(reading, todayIndex, settings, showSites)
+            WidgetContent(GlucoseWidgetState.current(context, initial), todayIndex, showSites)
         }
     }
 
     @Composable
     private fun WidgetContent(
-        reading: GlucoseReading?,
+        state: GlucoseWidgetState,
         todayIndex: Int,
-        settings: UserSettings,
         showSites: Boolean
     ) {
+        val reading = state.reading
+        val settings = state.settings
         val surfaceColor = WidgetThemeHelper.surface(settings.widgetBgColor)
-        val primaryColor = WidgetThemeHelper.primary(settings.widgetPrimaryTheme, reading, settings)
+        val primaryColor = WidgetThemeHelper.primary(settings.widgetPrimaryTheme, state.freshReading, settings)
         val inactiveColor = WidgetThemeHelper.inactiveSlot(settings.widgetBgColor)
 
         Column(
@@ -107,7 +102,7 @@ class CombinedWidget : GlanceAppWidget() {
             } else {
                 // Widok 2: Czysty odczyt glukozy
                 if (reading != null) {
-                    val gluColor = WidgetThemeHelper.glucoseColor(reading, settings)
+                    val gluColor = WidgetThemeHelper.glucoseColor(state.freshReading, settings)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -132,7 +127,7 @@ class CombinedWidget : GlanceAppWidget() {
                         )
                     }
                     Text(
-                        text = GlucoseFormatter.formatMinutesAgo(reading.getMinutesAgo()),
+                        text = state.timeText,
                         style = TextStyle(color = primaryColor, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     )
                 } else {

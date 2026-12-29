@@ -60,4 +60,9 @@ class HistoryCsvTest {
         assertEquals("mohgwatch-glukoza-2026-01-01.csv",
             HistoryCsv.fileName("glukoza", Instant.parse("2025-12-31T23:30:00Z").toEpochMilli()))
     }
+
+    @Test fun `injection csv keeps two decimals of carbohydrates`() {
+        val csv = injections(Injection(timestamp = winter, type = InjectionType.BOLUS, carbsGrams = 20.25, insulinUnits = 2.0))
+        assertEquals("20,25", csv.split("\r\n")[1].split(";")[5])
+    }
 }

@@ -113,4 +113,21 @@ class InjectionFormTest {
         assertEquals("1,25", draft.multiplier)
         assertEquals(stored, InjectionForm.validate(draft, now).injection)
     }
+
+    @Test fun `a hint above the allowed insulin range is hidden and reported instead of clamped`() {
+        val draft = bolus(carbs = "300", multiplier = "4")
+        assertNull(InjectionForm.suggestion(draft, 0.5f))
+        assertTrue(InjectionForm.suggestionTooLarge(draft, 0.5f))
+        // Exactly the maximum is still offered; missing data is not an excessive hint.
+        val max = bolus(carbs = "250", multiplier = "4")
+        assertEquals(100.0, InjectionForm.suggestion(max, 0.5f)!!.units, 0.0)
+        assertEquals(false, InjectionForm.suggestionTooLarge(max, 0.5f))
+        assertEquals(false, InjectionForm.suggestionTooLarge(bolus(carbs = "300"), 0.5f))
+    }
+
+    @Test fun `editing keeps two decimals of carbohydrates`() {
+        val stored = Injection(id = 7, timestamp = now, type = InjectionType.BOLUS, carbsGrams = 20.25, insulinUnits = 2.0)
+        assertEquals("20,25", InjectionDraft.of(stored).carbs)
+        assertEquals(stored, InjectionForm.validate(InjectionDraft.of(stored), now).injection)
+    }
 }

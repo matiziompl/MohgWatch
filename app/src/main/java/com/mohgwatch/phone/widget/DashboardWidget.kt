@@ -19,38 +19,33 @@ import androidx.glance.layout.*
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import com.mohgwatch.core.model.GlucoseReading
-import com.mohgwatch.core.model.UserSettings
 import com.mohgwatch.core.util.GlucoseFormatter
 import com.mohgwatch.core.util.InjectionSiteHelper
 import com.mohgwatch.phone.MainActivity
-import com.mohgwatch.phone.data.SettingsStore
-import com.mohgwatch.phone.service.GlucoseSyncState
-import kotlinx.coroutines.flow.first
 
 class DashboardWidget : GlanceAppWidget() {
 
     override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val reading = GlucoseSyncState.latestReading.value
-        val settings = SettingsStore(context).settingsFlow.first()
+        val initial = GlucoseWidgetState.load(context)
         val todayIndex = InjectionSiteHelper.getTodayCycleIndex()
 
         provideContent {
-            WidgetContent(reading, todayIndex, settings)
+            WidgetContent(GlucoseWidgetState.current(context, initial), todayIndex)
         }
     }
 
     @Composable
     private fun WidgetContent(
-        reading: GlucoseReading?,
-        todayIndex: Int,
-        settings: UserSettings
+        state: GlucoseWidgetState,
+        todayIndex: Int
     ) {
+        val reading = state.reading
+        val settings = state.settings
         val size = LocalSize.current
         val surfaceColor = WidgetThemeHelper.surface(settings.widgetBgColor)
-        val primaryColor = WidgetThemeHelper.primary(settings.widgetPrimaryTheme, reading, settings)
+        val primaryColor = WidgetThemeHelper.primary(settings.widgetPrimaryTheme, state.freshReading, settings)
         val inactiveColor = WidgetThemeHelper.inactiveSlot(settings.widgetBgColor)
         val isHorizontal = size.width >= 200.dp && size.height < 170.dp
 
@@ -83,7 +78,7 @@ class DashboardWidget : GlanceAppWidget() {
                         modifier = GlanceModifier.defaultWeight()
                     ) {
                         if (reading != null) {
-                            val gluColor = WidgetThemeHelper.glucoseColor(reading, settings)
+                            val gluColor = WidgetThemeHelper.glucoseColor(state.freshReading, settings)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = GlucoseFormatter.format(reading.value, settings.unit),
@@ -97,7 +92,7 @@ class DashboardWidget : GlanceAppWidget() {
                             }
                             Spacer(modifier = GlanceModifier.height(2.dp))
                             Text(
-                                text = GlucoseFormatter.formatMinutesAgo(reading.getMinutesAgo()),
+                                text = state.timeText,
                                 style = TextStyle(color = primaryColor, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                             )
                             if (dosesText.isNotBlank()) {
@@ -141,7 +136,7 @@ class DashboardWidget : GlanceAppWidget() {
                     modifier = GlanceModifier.fillMaxWidth().defaultWeight()
                 ) {
                     if (reading != null) {
-                        val gluColor = WidgetThemeHelper.glucoseColor(reading, settings)
+                        val gluColor = WidgetThemeHelper.glucoseColor(state.freshReading, settings)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = GlucoseFormatter.format(reading.value, settings.unit),
@@ -154,7 +149,7 @@ class DashboardWidget : GlanceAppWidget() {
                             )
                         }
                         Text(
-                            text = GlucoseFormatter.formatMinutesAgo(reading.getMinutesAgo()),
+                            text = state.timeText,
                             style = TextStyle(color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Medium)
                         )
                     } else {

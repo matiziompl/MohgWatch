@@ -13,7 +13,7 @@ import java.time.format.DateTimeFormatter
  */
 internal object HistoryCsv {
     val POLAND: ZoneId = ZoneId.of("Europe/Warsaw")
-    private const val BOM = '﻿'
+    private const val BOM = '\uFEFF'
     private val minute = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
     private val offset = DateTimeFormatter.ofPattern("xxx")
 
@@ -33,7 +33,7 @@ internal object HistoryCsv {
             "Insulina [j]", "Mnożnik", "Notatka"))
         rows.forEach {
             line(out, time(it.timestamp, zone) + listOf(typeLabel(it.type), it.meal?.let(::mealLabel).orEmpty(),
-                decimal(it.carbsGrams, 1), decimal(it.insulinUnits, 2), decimal(it.multiplier, 2), it.note))
+                decimal(it.carbsGrams, 2), decimal(it.insulinUnits, 2), decimal(it.multiplier, 2), it.note))
         }
     }
 

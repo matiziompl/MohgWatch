@@ -19,28 +19,25 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.mohgwatch.phone.MainActivity
-import com.mohgwatch.phone.service.GlucoseSyncState
 import com.mohgwatch.core.util.GlucoseFormatter
-import com.mohgwatch.core.model.GlucoseReading
-import kotlinx.coroutines.flow.first
 
 class MohgWatchWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val reading = GlucoseSyncState.latestReading.value
-        val settingsStore = com.mohgwatch.phone.data.SettingsStore(context)
-        val settings = settingsStore.settingsFlow.first()
+        val initial = GlucoseWidgetState.load(context)
         
         provideContent {
             GlanceTheme {
-                WidgetContent(reading, settings)
+                WidgetContent(GlucoseWidgetState.current(context, initial))
             }
         }
     }
 
     @Composable
-    private fun WidgetContent(reading: GlucoseReading?, settings: com.mohgwatch.core.model.UserSettings) {
+    private fun WidgetContent(state: GlucoseWidgetState) {
+        val reading = state.reading
+        val settings = state.settings
         val surfaceColor = WidgetThemeHelper.surface(settings.widgetBgColor)
-        val primaryColor = WidgetThemeHelper.primary(settings.widgetPrimaryTheme, reading, settings)
+        val primaryColor = WidgetThemeHelper.primary(settings.widgetPrimaryTheme, state.freshReading, settings)
 
         Column(
             modifier = GlanceModifier
@@ -52,7 +49,7 @@ class MohgWatchWidget : GlanceAppWidget() {
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (reading != null) {
-                val gluColor = WidgetThemeHelper.glucoseColor(reading, settings)
+                val gluColor = WidgetThemeHelper.glucoseColor(state.freshReading, settings)
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -79,7 +76,7 @@ class MohgWatchWidget : GlanceAppWidget() {
                 }
 
                 Text(
-                    text = GlucoseFormatter.formatMinutesAgo(reading.getMinutesAgo()),
+                    text = state.timeText,
                     style = TextStyle(
                         color = primaryColor,
                         fontSize = 12.sp,

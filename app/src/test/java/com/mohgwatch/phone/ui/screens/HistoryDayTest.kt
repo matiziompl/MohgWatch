@@ -19,4 +19,13 @@ class HistoryDayTest {
         assertEquals(25, hours(dayBounds(LocalDate.of(2026, 10, 25))))
         assertEquals(24, hours(dayBounds(LocalDate.of(2026, 7, 15))))
     }
+
+    @Test fun `midnight belongs only to the day it starts`() {
+        val day = LocalDate.of(2026, 11, 30)
+        val midnight = dayBounds(day).second
+        assertEquals(false, midnight in dayBounds(day).let { (from, to) -> from..lastShownMillis(to, dayMode = true) })
+        assertEquals(true, midnight in dayBounds(day.plusDays(1)).let { (from, to) -> from..lastShownMillis(to, dayMode = true) })
+        // A rolling window ends at the current instant, which it includes.
+        assertEquals(midnight, lastShownMillis(midnight, dayMode = false))
+    }
 }

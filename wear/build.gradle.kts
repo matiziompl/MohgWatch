@@ -84,6 +84,11 @@ dependencies {
     implementation(libs.kotlin.coroutines.core)
     implementation(libs.kotlin.coroutines.android)
 
+    // play-services still asks for fragment 1.1.0; activity results need at least 1.3.0
+    constraints {
+        implementation(libs.androidx.fragment)
+    }
+
     // Testing
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)

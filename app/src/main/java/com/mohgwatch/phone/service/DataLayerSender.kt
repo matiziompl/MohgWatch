@@ -104,21 +104,6 @@ class DataLayerSender(private val context: Context, private val cycleId: () -> S
     }
 
     /**
-     * Wysyła status połączenia telefon→zegarek.
-     */
-    suspend fun sendConnectionStatus(connected: Boolean, lastSync: Long) {
-        operation("connection_status") {
-            val request = PutDataMapRequest.create(DataLayerPaths.CONNECTION_STATUS).apply {
-                dataMap.putBoolean(DataLayerPaths.Keys.IS_CONNECTED, connected)
-                dataMap.putLong(DataLayerPaths.Keys.LAST_SYNC, lastSync)
-                dataMap.putString(DataLayerPaths.Keys.UPDATE_ID, UUID.randomUUID().toString())
-            }.asPutDataRequest().setUrgent()
-
-            dataClient.putDataItem(request).await()
-        }
-    }
-
-    /**
      * Wysyła komendę haptyczną (O-Haptics) na zegarek: LOW (spadek/hipo), HIGH (wzrost/hiper), STABLE (norma).
      */
     suspend fun sendHapticAlert(

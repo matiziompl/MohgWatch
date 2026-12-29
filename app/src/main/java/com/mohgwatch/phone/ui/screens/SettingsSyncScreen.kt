@@ -36,9 +36,9 @@ fun SettingsSyncScreen(onBack: () -> Unit) {
     val readiness = rememberNightReadiness()
     var advancedOpen by rememberSaveable { mutableStateOf(false) }
 
-    fun save(newSettings: UserSettings, afterSave: () -> Unit) {
+    fun save(change: (UserSettings) -> UserSettings, afterSave: () -> Unit) {
         scope.launch {
-            settingsStore.saveSettings(newSettings)
+            val newSettings = settingsStore.update(change)
             dataLayerSender.sendSettings(newSettings)
             if (newSettings.isSyncEnabled && CredentialStore(context).isReady(newSettings.dataSource)) afterSave()
         }
@@ -60,7 +60,7 @@ fun SettingsSyncScreen(onBack: () -> Unit) {
                     listOf(1, 2, 3, 5).forEach { interval ->
                         FilterChip(
                             selected = settings.pollIntervalMinutes == interval,
-                            onClick = { save(settings.copy(pollIntervalMinutes = interval)) { GlucoseSyncService.forceSync(context) } },
+                            onClick = { save({ it.copy(pollIntervalMinutes = interval) }) { GlucoseSyncService.forceSync(context) } },
                             label = { Text("${interval}m") },
                             modifier = Modifier.weight(1f)
                         )
@@ -106,7 +106,7 @@ fun SettingsSyncScreen(onBack: () -> Unit) {
                     }
                     Switch(
                         checked = settings.persistentWakeLockEnabled,
-                        onCheckedChange = { save(settings.copy(persistentWakeLockEnabled = it)) { GlucoseSyncService.updateWakeLock(context) } }
+                        onCheckedChange = { enabled -> save({ it.copy(persistentWakeLockEnabled = enabled) }) { GlucoseSyncService.updateWakeLock(context) } }
                     )
                 }
             }

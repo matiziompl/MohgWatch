@@ -21,7 +21,7 @@ data class InjectionDraft(
     companion object {
         fun of(injection: Injection) = InjectionDraft(
             id = injection.id, type = injection.type, timestamp = injection.timestamp, meal = injection.meal,
-            carbs = HistoryCsv.decimal(injection.carbsGrams, 1), insulin = HistoryCsv.decimal(injection.insulinUnits, 2),
+            carbs = HistoryCsv.decimal(injection.carbsGrams, 2), insulin = HistoryCsv.decimal(injection.insulinUnits, 2),
             multiplier = HistoryCsv.decimal(injection.multiplier, 2), note = injection.note
         )
     }
@@ -81,7 +81,15 @@ object InjectionForm {
         ), emptyMap())
     }
 
-    fun suggestion(draft: InjectionDraft, step: Float): BolusSuggestion? {
+    /** The hint, or null when it cannot be computed or may not be saved; see [suggestionTooLarge]. */
+    fun suggestion(draft: InjectionDraft, step: Float): BolusSuggestion? =
+        calculate(draft, step)?.takeIf { it.units in INSULIN_RANGE }
+
+    /** True when the calculated dose is above [INSULIN_RANGE]; it is never clamped to the maximum. */
+    fun suggestionTooLarge(draft: InjectionDraft, step: Float): Boolean =
+        calculate(draft, step)?.let { it.units > INSULIN_RANGE.endInclusive } == true
+
+    private fun calculate(draft: InjectionDraft, step: Float): BolusSuggestion? {
         if (draft.type != InjectionType.BOLUS) return null
         val carbs = parseDecimal(draft.carbs)?.takeIf { it in CARBS_RANGE && it > 0 } ?: return null
         val multiplier = parseDecimal(draft.multiplier)?.takeIf { it in MULTIPLIER_RANGE } ?: return null

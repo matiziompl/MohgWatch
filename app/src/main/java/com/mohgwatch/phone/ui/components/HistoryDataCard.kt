@@ -59,7 +59,7 @@ fun HistoryRetentionCard(settings: UserSettings?) {
                     selected = settings?.historyRetentionDays == days,
                     enabled = settings != null,
                     onClick = {
-                        scope.launch { settingsStore.saveSettings(settingsStore.getSettings().copy(historyRetentionDays = days)) }
+                        scope.launch { settingsStore.update { it.copy(historyRetentionDays = days) } }
                     },
                     label = { Text(retentionLabel(days)) }
                 )

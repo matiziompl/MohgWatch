@@ -41,6 +41,9 @@ class GlucoseHistoryStore(context: Context) {
         }
     }
 
+    /** Newest stored reading of the account used last. */
+    suspend fun lastReading(): GlucoseReading? = decode(store.data.first()[READINGS]).maxByOrNull { it.timestamp }
+
     suspend fun lastSuccessfulSync(): Long = store.data.first()[LAST_SUCCESS] ?: 0L
 
     private fun decode(json: String?): List<GlucoseReading> {

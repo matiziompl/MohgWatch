@@ -277,16 +277,29 @@ class GlucoseSyncService : Service() {
         createNotificationChannel()
         registerNetworkCallback()
         observeWristState()
+        observeWidgetFreshness()
+    }
+
+    private val clock = flow {
+        while (currentCoroutineContext().isActive) {
+            emit(System.currentTimeMillis())
+            delay(30_000L)
+        }
+    }
+
+    /** Widgets are redrawn with every reading; this also marks the last one as outdated when no new one comes. */
+    private fun observeWidgetFreshness() {
+        serviceScope.launch {
+            combine(GlucoseSyncState.latestReading, clock, settingsStore.settingsFlow) { reading, _, settings ->
+                reading?.isFreshAt(System.currentTimeMillis(), settings.staleAfterMillis)
+            }.distinctUntilChanged().collect {
+                com.mohgwatch.phone.widget.WidgetUpdateHelper.updateAllWidgets(this@GlucoseSyncService)
+            }
+        }
     }
 
     private fun observeWristState() {
         serviceScope.launch {
-            val clock = flow {
-                while (currentCoroutineContext().isActive) {
-                    emit(System.currentTimeMillis())
-                    delay(30_000L)
-                }
-            }
             // Settings changes (e.g. the ongoing-notification page) are shown without waiting for a reading.
             combine(WatchState.wristStatus, WatchState.lastUpdateTimestamp, clock, settingsStore.settingsFlow) { status, timestamp, _, settings ->
                 status.at(timestamp, System.currentTimeMillis()) to settings
@@ -635,7 +648,6 @@ class GlucoseSyncService : Service() {
                         if (creds == null) {
                             reportFailure(DisconnectReason.AUTH_ERROR, "Brak danych logowania — otwórz aplikację")
                             outcome = "auth_error"
-                            dataLayerSender.sendConnectionStatus(false, GlucoseSyncState.lastSyncTimestamp.value)
                             return@withTimeout
                         }
                         selectAccount(creds.userId)
@@ -645,7 +657,6 @@ class GlucoseSyncService : Service() {
                         syncOnce()
                     }
                     outcome = if (success) "success" else "failed"
-                    dataLayerSender.sendConnectionStatus(success, GlucoseSyncState.lastSyncTimestamp.value)
                 }
             } catch (error: TimeoutCancellationException) {
                 currentCoroutineContext().ensureActive()
@@ -678,7 +689,7 @@ class GlucoseSyncService : Service() {
     }
 
     private suspend fun reportCycleFailure(reason: DisconnectReason, message: String) {
-        // Error reporting has a separate bounded budget, including its Data Layer status.
+        // Error reporting has a separate bounded budget.
         withTimeoutOrNull(15_000L) {
             try {
                 reportFailure(reason, message)
@@ -687,7 +698,6 @@ class GlucoseSyncService : Service() {
             } catch (failure: Exception) {
                 Diagnostics.record(this@GlucoseSyncService, "FAILURE_REPORT_ERROR", Diagnostics.error(failure), activeCycleId)
             }
-            dataLayerSender.sendConnectionStatus(false, GlucoseSyncState.lastSyncTimestamp.value)
         } ?: Diagnostics.record(this, "FAILURE_REPORT_TIMEOUT", "limitMs=15000", activeCycleId)
     }
 
