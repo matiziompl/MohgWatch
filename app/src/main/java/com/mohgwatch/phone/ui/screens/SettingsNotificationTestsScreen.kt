@@ -164,7 +164,7 @@ fun SettingsNotificationTestsScreen(section: NotificationTestSection, onBack: ()
                     Text("Symulacja pomiaru", style = MaterialTheme.typography.titleMedium)
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        "Wpisz wartość glukozy, aby sprawdzić alerty telefonu, wibracje zegarka i widżety. Wyślij kolejno wartość w zakresie, poniżej dolnego progu, powyżej górnego i ponownie w zakresie. Progi pochodzą z Ustawienia → Glukoza i progi.",
+                        "Wpisz wartość glukozy, aby sprawdzić alerty telefonu i wibracje zegarka. Pomiar jest oznaczony jako TEST na ekranie Status, w powiadomieniu i w aplikacji na zegarku, nie jest zapisywany i znika po 4 minutach lub po nowym prawdziwym odczycie. Widżety, tarcza i kafelek zegarka pokazują tylko prawdziwe dane. Wyślij kolejno wartość w zakresie, poniżej dolnego progu, powyżej górnego i ponownie w zakresie. Progi pochodzą z Ustawienia → Glukoza i progi.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

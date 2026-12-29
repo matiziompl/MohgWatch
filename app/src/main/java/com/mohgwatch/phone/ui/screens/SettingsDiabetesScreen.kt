@@ -176,7 +176,7 @@ fun SettingsDiabetesScreen(onBack: () -> Unit, section: DiabetesSettingsSection 
                 Column(modifier = Modifier.padding(20.dp)) {
                     Text("Dzisiejsze dawki", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Wpisz dzisiejsze dawki insuliny dla poszczególnych posiłków i na noc",
+                        "Wpisz dzisiejsze dawki insuliny dla poszczególnych posiłków i insuliny bazowej",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -274,7 +274,7 @@ fun SettingsDiabetesScreen(onBack: () -> Unit, section: DiabetesSettingsSection 
                                 saveDose(DoseField.NIGHT, night)
                             },
                             enabled = night.text != null,
-                            label = { Text("Na noc") },
+                            label = { Text("Bazowa") },
                             placeholder = { Text("3") },
                             suffix = { Text("j") },
                             singleLine = true,
@@ -292,7 +292,7 @@ fun SettingsDiabetesScreen(onBack: () -> Unit, section: DiabetesSettingsSection 
                             DoseField.BREAKFAST -> "Mnożnik: śniadanie"
                             DoseField.LUNCH -> "Mnożnik: obiad"
                             DoseField.DINNER -> "Mnożnik: kolacja"
-                            DoseField.NIGHT -> "Na noc"
+                            DoseField.NIGHT -> "Bazowa"
                         }
                         MultiplierWheelDialog(current.text.orEmpty(), onDismiss = { wheelFor = null }, title = title) { value ->
                             wheelFor = null

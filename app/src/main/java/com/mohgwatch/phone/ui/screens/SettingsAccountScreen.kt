@@ -88,7 +88,7 @@ fun SettingsAccountScreen(onBack: () -> Unit, onNavigateToLogin: () -> Unit) {
                 settingsBusy = false
             },
             title = { Text("Zastąpić ustawienia?") },
-            text = { Text("Import zastąpi bieżące ustawienia, w tym progi glukozy, alarmy i synchronizację. Dane logowania i wybrane źródło danych pozostaną bez zmian.") },
+            text = { Text("Import zastąpi bieżące ustawienia, w tym progi glukozy, alarmy i synchronizację. Dane logowania, profil pacjenta i wybrane źródło danych pozostaną bez zmian.") },
             confirmButton = {
                 TextButton(onClick = {
                     pendingImport = null
@@ -96,9 +96,8 @@ fun SettingsAccountScreen(onBack: () -> Unit, onNavigateToLogin: () -> Unit) {
                         var saved = false
                         settingsStatus = "Importuję ustawienia…"
                         try {
-                            // The source belongs with the credentials, which are never imported.
                             val toSave = withContext(Dispatchers.IO) {
-                                imported.copy(dataSource = settingsStore.getSettings().dataSource).also { settingsStore.saveSettings(it) }
+                                SettingsExport.forImport(imported, settingsStore.getSettings()).also { settingsStore.saveSettings(it) }
                             }
                             saved = true
                             if (!toSave.isSyncEnabled) {
@@ -157,6 +156,8 @@ fun SettingsAccountScreen(onBack: () -> Unit, onNavigateToLogin: () -> Unit) {
         ) {
             val current = settings
             if (current != null) {
+                PatientProfileCard(current) { change -> scope.launch { settingsStore.saveSettings(change(settingsStore.getSettings())) } }
+                Spacer(modifier = Modifier.height(16.dp))
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     shape = RoundedCornerShape(16.dp),
@@ -283,7 +284,7 @@ fun SettingsAccountScreen(onBack: () -> Unit, onNavigateToLogin: () -> Unit) {
             SettingsCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Ustawienia aplikacji", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Eksport zapisuje ustawienia do pliku JSON, a import przywraca je z takiego pliku. Hasło i dane logowania nie są dołączane.",
+                    "Eksport zapisuje ustawienia do pliku JSON, a import przywraca je z takiego pliku. Hasło, dane logowania oraz imię, nazwisko i data urodzenia nie są dołączane.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -342,7 +343,7 @@ fun SettingsAccountScreen(onBack: () -> Unit, onNavigateToLogin: () -> Unit) {
                 }
             }
             Spacer(modifier = Modifier.height(16.dp))
-            com.mohgwatch.phone.ui.components.HistoryDataCard(settings)
+            com.mohgwatch.phone.ui.components.HistoryRetentionCard(settings)
         }
     }
 }

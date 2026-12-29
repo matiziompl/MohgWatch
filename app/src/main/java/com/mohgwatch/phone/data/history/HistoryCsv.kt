@@ -42,7 +42,7 @@ internal object HistoryCsv {
 
     fun typeLabel(type: InjectionType) = when (type) {
         InjectionType.BOLUS -> "Bolus"
-        InjectionType.NIGHT -> "Nocna"
+        InjectionType.NIGHT -> "Bazowa"
     }
 
     fun mealLabel(meal: MealType) = when (meal) {

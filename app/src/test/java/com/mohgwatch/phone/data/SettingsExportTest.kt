@@ -43,6 +43,20 @@ class SettingsExportTest {
         assertTrue(settings.containsKey("lowThreshold"))
     }
 
+    @Test fun `patient profile never leaves the phone in an export`() {
+        val json = SettingsExport.toJson(UserSettings(patientName = "Jan Kowalski", patientBirthDate = "2005-06-25"), 0L)
+        for (private in listOf("patientName", "patientBirthDate", "Kowalski", "2005-06-25")) assertFalse(private, json.contains(private))
+    }
+
+    @Test fun `import keeps the local patient profile and data source`() {
+        val local = UserSettings(patientName = "Jan Kowalski", patientBirthDate = "2005-06-25", dataSource = DataSource.XDRIP)
+        // Files exported by v3.0 and v3.1 still contain a profile.
+        for (file in listOf(SettingsExport.toJson(UserSettings(lowThreshold = 75f), 0L),
+            document("""{"lowThreshold":75.0,"patientName":"Anna Nowak","patientBirthDate":"1990-01-01"}"""))) {
+            assertEquals(local.copy(lowThreshold = 75f), SettingsExport.forImport(SettingsExport.fromJson(file), local))
+        }
+    }
+
     @Test fun `export writes a readable file and bounds older exports without deleting other files`() {
         val directory = Files.createTempDirectory("settings-export").toFile()
         try {

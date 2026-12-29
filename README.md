@@ -9,11 +9,16 @@ and adds its own alarms, watch tile, widgets and an injection log.
 - **Glucose at a glance**: current reading with trend arrow, a history chart (6 / 12 / 24 h or a full day)
   and a persistent notification with an optional mini chart.
 - **Alarms**: low, high and missing-data alarms on the phone and the watch, with night mode, snooze
-  and automatic muting while the watch is worn.
+  and automatic muting while the worn watch confirms that it has vibrated for the alarm.
 - **Wear OS**: glucose tile, complications and vibration alerts, kept in sync over the Wearable Data Layer.
-- **Injection log**: bolus and night injections with a carb-based bolus hint, scroll wheels for the
+- **Injection log**: bolus and basal injections with a carb-based bolus hint, scroll wheels for the
   multiplier and insulin units, and an automatic meal cycle.
 - **Local history**: readings and injections stay on the phone; CSV export is available on demand.
+- **PDF report** (Settings → Data export): a LibreView-style report for any range of full days with selectable topics:
+  AGP, monthly summary, daily log, snapshot, mealtime patterns, weekly summary, settings and device, daily trends.
+  The time-in-range bounds default to 70–180 mg/dL and can be changed before generating;
+  the consensus goals are printed only for that default range.
+  The patient's name and birth date for its header are set in Profile.
 - **xDrip+ sensor timer**: enter the sensor start date to see how much sensor life is left.
 
 ## Build
@@ -31,4 +36,4 @@ chosen data source and the paired watch.
 
 MohgWatch is a personal project, not a medical device. Do not make treatment decisions based on it alone.
 
-Wersja aplikacji: v2.7
+Wersja aplikacji: v3.2

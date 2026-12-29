@@ -39,7 +39,8 @@ internal object WatchGlucoseNotifications {
         measurementTimestamp: Long?,
         showNotificationExplicit: Boolean,
         gate: LatestGlucoseAlertGate,
-        token: Long
+        token: Long,
+        test: Boolean = false
     ) = mutex.withLock {
         val settings = settings(context)
         val latestTimestamp = GlucoseRepository(context).getLatest()?.timestamp
@@ -48,7 +49,7 @@ internal object WatchGlucoseNotifications {
             val update = WatchGlucoseNotificationPolicy.alert(settings, type, showNotificationExplicit,
                 measurementTimestamp, maxOf(latestTimestamp ?: 0L, newestObservedMeasurement), now)
             gate.applyIfCurrent(token) {
-                apply(context, update, glucoseValue, measurementTimestamp, settings, now)
+                apply(context, update, glucoseValue, measurementTimestamp, settings, now, test)
             }
         }
     }
@@ -81,7 +82,8 @@ internal object WatchGlucoseNotifications {
         value: Float,
         measurementTimestamp: Long?,
         settings: UserSettings,
-        now: Long
+        now: Long,
+        test: Boolean = false
     ) {
         val manager = context.getSystemService(NotificationManager::class.java)
         if (update == GlucoseNotificationUpdate.IGNORE) return
@@ -106,7 +108,7 @@ internal object WatchGlucoseNotifications {
         val open = PendingIntent.getActivity(context, NOTIFICATION_ID, Intent(context, WearActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(context, GLUCOSE_ALERT_CHANNEL_ID)
-            .setContentTitle(if (low) "Niski cukier!" else "Wysoki cukier!")
+            .setContentTitle((if (test) "TEST: " else "") + if (low) "Niski cukier!" else "Wysoki cukier!")
             .setContentText(content)
             .setStyle(NotificationCompat.BigTextStyle().bigText(content))
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
@@ -117,7 +119,8 @@ internal object WatchGlucoseNotifications {
             .setOnlyAlertOnce(true)
             .setLocalOnly(true)
             .setWhen(measurementTimestamp ?: now)
-            .setTimeoutAfter(((measurementTimestamp ?: now) + settings.staleAfterMillis - now).coerceAtLeast(1L))
+            .setTimeoutAfter(if (test) GlucoseReading.TEST_DURATION_MILLIS
+                else ((measurementTimestamp ?: now) + settings.staleAfterMillis - now).coerceAtLeast(1L))
             .setAutoCancel(true)
             .build()
         manager.notify(NOTIFICATION_ID, notification)

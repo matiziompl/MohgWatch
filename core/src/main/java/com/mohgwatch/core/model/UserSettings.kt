@@ -1,5 +1,7 @@
 package com.mohgwatch.core.model
 
+import com.squareup.moshi.Json
+
 enum class AppTheme(val label: String) {
     DEFAULT("Domyślny"),
     TEAL("Morski (Teal)"),
@@ -161,7 +163,11 @@ data class UserSettings(
     /** xDrip+ only: manually entered sensor start; 0 = not set. */
     val xdripSensorStartMillis: Long = 0L,
     /** xDrip+ only: sensor lifetime, 10 days (Dexcom G7) by default. */
-    val xdripSensorLifetimeHours: Int = 240
+    val xdripSensorLifetimeHours: Int = 240,
+    /** Profile: shown only in the PDF report header; never sent to the watch or written to a settings export. */
+    @Json(ignore = true) val patientName: String = "",
+    /** Profile: ISO date (yyyy-MM-dd) or empty. */
+    @Json(ignore = true) val patientBirthDate: String = ""
 ) {
     val activeStaleDataMinutes: Int
         get() = (if (dataSource == DataSource.XDRIP) xdripStaleDataMinutes else staleDataMinutes).coerceIn(1, 60)
@@ -179,6 +185,7 @@ data class UserSettings(
         val CHART_GRID_STEP_RANGE = 10..200
         /** 0 is "Doba": one calendar day 00:00–24:00. */
         val HOME_CHART_RANGES = listOf(6, 12, 24, 0)
+        const val PATIENT_NAME_MAX_LENGTH = 80
     }
 
 

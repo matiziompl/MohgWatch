@@ -41,7 +41,6 @@ object WristDetectionManager {
             if (event?.sensor?.type == Sensor.TYPE_LOW_LATENCY_OFFBODY_DETECT) {
                 val value = event.values.getOrNull(0) ?: return
                 val isWorn = (value == 1.0f)
-                val stateChanged = (isWorn != lastWornState)
                 lastWornState = isWorn
                 lastSensorValue = value
                 isWornState.value = isWorn
@@ -49,27 +48,24 @@ object WristDetectionManager {
                 Log.d(TAG, "Wykryto zmianę czujnika nadgarstka: value=$value, isWorn=$isWorn")
                 sendWristStatus(isWorn, value)
 
-                if (stateChanged) {
-                    checkAndNotify(isWorn, value)
-                }
+                notifyOnChange(isWorn)
             }
         }
 
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
     }
 
-    private fun checkAndNotify(isWorn: Boolean, value: Float) {
+    private fun notifyOnChange(isWorn: Boolean) {
         val context = appContext ?: return
+        // Stored, because each process start repeats the current sensor state.
+        val prefs = context.getSharedPreferences("mohgwatch_wrist", Context.MODE_PRIVATE)
+        val previous = if (prefs.contains("worn")) prefs.getBoolean("worn", false) else null
+        if (previous == isWorn) return
+        prefs.edit().putBoolean("worn", isWorn).apply()
         scope.launch {
             val settings = try { com.mohgwatch.wear.data.WearSettingsStore(context).getSettings() } catch (e: Exception) { null }
-            val mode = settings?.watchWristNotifyMode ?: "both"
-            val shouldNotify = when (mode) {
-                "off_only" -> !isWorn
-                "none" -> false
-                else -> true
-            }
-            if (shouldNotify) {
-                showWatchNotification(isWorn, value)
+            if (WristNotificationPolicy.shouldNotify(previous, isWorn, settings?.watchWristNotifyMode ?: "both")) {
+                showWatchNotification(isWorn)
             }
         }
     }
@@ -110,12 +106,7 @@ object WristDetectionManager {
         sendWristStatus(false, -1.0f)
     }
 
-    fun requestStatusUpdate(notify: Boolean = true) {
-        sendWristStatus(lastWornState, lastSensorValue)
-        if (notify) {
-            checkAndNotify(lastWornState, lastSensorValue)
-        }
-    }
+    fun requestStatusUpdate() = sendWristStatus(lastWornState, lastSensorValue)
 
     private fun sendWristStatus(isWorn: Boolean, sensorValue: Float) {
         val context = appContext ?: return
@@ -149,15 +140,11 @@ object WristDetectionManager {
         }
     }
 
-    fun showWatchNotification(isWorn: Boolean, sensorValue: Float) {
+    private fun showWatchNotification(isWorn: Boolean) {
         val context = appContext ?: return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
 
-        val statusText = when {
-            !sensorValue.isFinite() || sensorValue < 0f -> "Stan zegarka jest nieznany"
-            isWorn -> "Zegarek jest NA RĘKU"
-            else -> "Zegarek jest ZDJĘTY"
-        }
+        val statusText = if (isWorn) "Zegarek jest NA RĘKU" else "Zegarek jest ZDJĘTY"
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setContentTitle(statusText)

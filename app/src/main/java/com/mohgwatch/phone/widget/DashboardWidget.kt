@@ -58,7 +58,7 @@ class DashboardWidget : GlanceAppWidget() {
             settings.doseBreakfast.takeIf { it.isNotBlank() }?.let { "Ś:$it" },
             settings.doseLunch.takeIf { it.isNotBlank() }?.let { "O:$it" },
             settings.doseDinner.takeIf { it.isNotBlank() }?.let { "K:$it" },
-            settings.doseNight.takeIf { it.isNotBlank() }?.let { "N:$it" }
+            settings.doseNight.takeIf { it.isNotBlank() }?.let { "B:$it" }
         ).joinToString(" ")
 
         Column(

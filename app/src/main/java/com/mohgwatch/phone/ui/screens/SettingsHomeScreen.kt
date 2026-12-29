@@ -134,8 +134,8 @@ fun SettingsInjectionsScreen(onBack: () -> Unit) {
             Text(tr("Nowe wstrzyknięcie samo wybiera następny posiłek po ostatnio zapisanym. Przekąski nie zmieniają kolejki. Wybór można zmienić w oknie.",
                 "A new injection picks the meal after the last saved one. Snacks do not move the cycle. You can change it in the form."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Toggle(tr("Nocna w kolejce", "Night in the cycle"),
-                if (settings.mealCycleIncludesNight) tr("Śniadanie → obiad → kolacja → nocna.", "Breakfast → lunch → dinner → night.")
+            Toggle(tr("Bazowa w kolejce", "Basal in the cycle"),
+                if (settings.mealCycleIncludesNight) tr("Śniadanie → obiad → kolacja → bazowa.", "Breakfast → lunch → dinner → basal.")
                 else tr("Śniadanie → obiad → kolacja.", "Breakfast → lunch → dinner."),
                 settings.mealCycleIncludesNight, ready) { value -> save { it.copy(mealCycleIncludesNight = value) } }
         }

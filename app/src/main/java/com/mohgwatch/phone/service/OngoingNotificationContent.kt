@@ -42,6 +42,10 @@ object OngoingNotificationContent {
         return OngoingNotificationText(title, text, subText)
     }
 
+    fun test(settings: UserSettings, reading: GlucoseReading) = OngoingNotificationText(
+        "TEST ${GlucoseFormatter.format(reading.value, settings.unit)} ${reading.trendArrow.symbol}",
+        trStr(settings.language, "Dane testowe, to nie jest prawdziwy pomiar", "Test data, not a real reading"), null)
+
     private fun delta(settings: UserSettings, latest: GlucoseReading?, previous: GlucoseReading?): String? {
         if (latest == null || previous == null) return null
         val gap = latest.timestamp - previous.timestamp

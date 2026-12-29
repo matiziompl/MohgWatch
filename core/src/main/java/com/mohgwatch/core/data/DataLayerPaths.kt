@@ -13,12 +13,17 @@ object DataLayerPaths {
     const val REQUEST_WRIST_CHECK = "/mohgwatch/request_wrist_check"
     /** Watch → phone message: stop the phone alarm sound that is playing now; settings stay unchanged. */
     const val STOP_PHONE_ALERT_SOUND = "/mohgwatch/stop_phone_alert_sound"
+    /** Watch → phone message with a WatchAlertAck; only then may the phone stay silent. */
+    const val ALERT_CONFIRMED = "/mohgwatch/alert_confirmed"
+    /** Simulated or demo value; separate from GLUCOSE_DATA so the watch never stores it. */
+    const val TEST_READING = "/mohgwatch/test_reading"
 
     /** Klucze używane w DataMap */
     object Keys {
         const val HAPTIC_TYPE = "haptic_type"
         const val HAPTIC_PATTERN = "haptic_pattern"
         const val HAPTIC_PREVIEW = "haptic_preview"
+        const val IS_TEST = "is_test"
         const val MEASUREMENT_TIMESTAMP = "measurement_timestamp"
         const val SENSOR_VALUE = "sensor_value"
         // Glucose

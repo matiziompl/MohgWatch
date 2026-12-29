@@ -26,5 +26,7 @@ data class GlucoseReading(
 
     companion object {
         const val STALE_AFTER_MILLIS = 10 * 60_000L
+        /** How long a simulated or demo value stays visible; covers the longest alarm sound. */
+        const val TEST_DURATION_MILLIS = 4 * 60_000L
     }
 }

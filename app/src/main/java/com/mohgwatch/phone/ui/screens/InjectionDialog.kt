@@ -66,7 +66,7 @@ fun InjectionDialog(
     mealMultipliers: Map<MealType, String>,
     multiplierWheel: Boolean,
     insulinWheel: Boolean,
-    /** Settings → Doses "Na noc" (units), where the insulin wheel starts for a night injection. */
+    /** Settings → Doses "Bazowa" (units), where the insulin wheel starts for a basal injection. */
     nightDose: String,
     onDismiss: () -> Unit,
     onSave: (Injection) -> Unit

@@ -17,6 +17,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.wear.tiles.TileService
 import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
+import com.mohgwatch.core.model.WatchAlertAck
 import com.mohgwatch.wear.data.GlucoseRepository
 import com.mohgwatch.wear.data.WearSettingsStore
 import kotlinx.coroutines.CoroutineScope
@@ -89,6 +90,11 @@ object WatchStaleDataMonitor {
                     notifications.notify(NOTIFICATION_ID, notification.build())
                 }
                 if (!posted) notifications.notify(NOTIFICATION_ID, notification.setSilent(true).build())
+                // Do Not Disturb or a silenced channel stops the vibration, so then the phone must ring.
+                else if (notifications.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL &&
+                    (notifications.getNotificationChannel(CHANNEL)?.importance ?: 0) >= NotificationManager.IMPORTANCE_DEFAULT) {
+                    PhoneAlertControl.confirmAlarm(app, WatchAlertAck(WatchAlertAck.MISSING_DATA, timestamp))
+                }
                 state.edit().putBoolean("alerted", true).commit()
             }
         }

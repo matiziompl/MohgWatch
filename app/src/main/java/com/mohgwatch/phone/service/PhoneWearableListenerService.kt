@@ -7,7 +7,9 @@ import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
 import com.mohgwatch.core.data.DataLayerPaths
+import com.mohgwatch.core.model.WatchAlertAck
 import com.mohgwatch.core.model.WristStatus
+import com.mohgwatch.phone.data.Diagnostics
 import com.mohgwatch.phone.data.WatchState
 
 /**
@@ -21,7 +23,13 @@ class PhoneWearableListenerService : WearableListenerService() {
     }
 
     override fun onMessageReceived(event: MessageEvent) {
-        if (event.path == DataLayerPaths.STOP_PHONE_ALERT_SOUND) GlucoseSyncService.stopAlertSound(this, "watch")
+        when (event.path) {
+            DataLayerPaths.STOP_PHONE_ALERT_SOUND -> GlucoseSyncService.stopAlertSound(this, "watch")
+            DataLayerPaths.ALERT_CONFIRMED -> WatchAlertAck.fromBytes(event.data)?.let {
+                WatchState.alertAck.value = it
+                Diagnostics.record(this, "WATCH_ALERT_CONFIRMED", "type=${it.type} timestamp=${it.measurementTimestamp}")
+            }
+        }
     }
 
     override fun onDataChanged(dataEvents: DataEventBuffer) {

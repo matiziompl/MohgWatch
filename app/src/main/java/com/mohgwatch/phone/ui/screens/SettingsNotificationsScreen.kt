@@ -383,7 +383,7 @@ fun SettingsNotificationsScreen(
                     SettingsCard {
                         NotificationToggle(
                             title = "Wycisz telefon przy obecności zegarka",
-                            description = "Gdy zegarek jest połączony i założony na ręku, telefon nie odtwarza głośnego alarmu. W razie rozłączenia telefon zadzwoni normalnie.",
+                            description = "Telefon milczy tylko wtedy, gdy zegarek jest połączony, założony na ręku i potwierdzi wibrację tego alarmu. W przeciwnym razie telefon zadzwoni.",
                             checked = currentSettings.mutePhoneWhenWatchConnected,
                             onCheckedChange = { save(currentSettings.copy(mutePhoneWhenWatchConnected = it)) }
                         )

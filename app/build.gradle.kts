@@ -34,6 +34,11 @@ android {
         jvmTarget = "17"
     }
 
+    testOptions {
+        // Service tests need the app strings.
+        unitTests.isIncludeAndroidResources = true
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true

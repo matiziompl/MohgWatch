@@ -30,33 +30,62 @@ class PhoneGlucoseAlertPolicyTest {
 
     @Test fun `connected watch without recent wrist evidence cannot silence phone`() {
         val settings = UserSettings(mutePhoneWhenWatchConnected = true, nightModeEnabled = false)
-        assertFalse(PhoneGlucoseAlertPolicy.shouldMute(settings, true, true, 0L, now))
-        assertFalse(PhoneGlucoseAlertPolicy.shouldMute(settings, true, true, now - 10 * 60_000L, now))
-        assertFalse(PhoneGlucoseAlertPolicy.shouldMute(settings, true, true, now + 1L, now))
-        assertTrue(PhoneGlucoseAlertPolicy.shouldMute(settings, true, true, now - 1L, now))
-        assertFalse(PhoneGlucoseAlertPolicy.shouldMute(settings, false, true, now - 1L, now))
-        assertFalse(PhoneGlucoseAlertPolicy.shouldMute(settings, true, false, now - 1L, now))
+        assertFalse(PhoneGlucoseAlertPolicy.shouldMute(settings, GlucoseRange.LOW, true, true, 0L, now))
+        assertFalse(PhoneGlucoseAlertPolicy.shouldMute(settings, GlucoseRange.LOW, true, true, now - 10 * 60_000L, now))
+        assertFalse(PhoneGlucoseAlertPolicy.shouldMute(settings, GlucoseRange.LOW, true, true, now + 1L, now))
+        assertTrue(PhoneGlucoseAlertPolicy.shouldMute(settings, GlucoseRange.LOW, true, true, now - 1L, now))
+        assertFalse(PhoneGlucoseAlertPolicy.shouldMute(settings, GlucoseRange.LOW, false, true, now - 1L, now))
+        assertFalse(PhoneGlucoseAlertPolicy.shouldMute(settings, GlucoseRange.LOW, true, false, now - 1L, now))
     }
 
     @Test fun `connection failure respects watch muting even without a glucose reading`() {
         val settings = UserSettings(nightModeEnabled = false)
-        assertFalse(PhoneGlucoseAlertPolicy.shouldPlaySound(settings, null, null, true, true, now - 1L, now))
-        assertTrue(PhoneGlucoseAlertPolicy.shouldPlaySound(settings, null, null, false, true, now - 1L, now))
-        assertTrue(PhoneGlucoseAlertPolicy.shouldPlaySound(settings, null, null, true, false, now - 1L, now))
-        assertTrue(PhoneGlucoseAlertPolicy.shouldPlaySound(settings, null, null, true, true, 0L, now))
+        assertFalse(PhoneGlucoseAlertPolicy.shouldPlaySound(settings, null, null, true, true, now - 1L, now, confirmedByWatch = true))
+        assertTrue(PhoneGlucoseAlertPolicy.shouldPlaySound(settings, null, null, false, true, now - 1L, now, confirmedByWatch = true))
+        assertTrue(PhoneGlucoseAlertPolicy.shouldPlaySound(settings, null, null, true, false, now - 1L, now, confirmedByWatch = true))
+        assertTrue(PhoneGlucoseAlertPolicy.shouldPlaySound(settings, null, null, true, true, 0L, now, confirmedByWatch = true))
     }
 
     @Test fun `connection failure obeys the explicit phone sound preference`() {
         val settings = UserSettings(mutePhoneWhenWatchConnected = false)
-        assertTrue(PhoneGlucoseAlertPolicy.shouldPlaySound(settings, null, null, true, true, now - 1L, now))
+        assertTrue(PhoneGlucoseAlertPolicy.shouldPlaySound(settings, null, null, true, true, now - 1L, now, confirmedByWatch = true))
     }
 
     @Test fun `sound requires the matching current glucose hazard`() {
         val settings = UserSettings(nightModeEnabled = false)
-        assertTrue(PhoneGlucoseAlertPolicy.shouldPlaySound(settings, reading(), GlucoseRange.LOW, false, false, 0L, now))
-        assertFalse(PhoneGlucoseAlertPolicy.shouldPlaySound(settings, reading(), GlucoseRange.HIGH, false, false, 0L, now))
-        assertFalse(PhoneGlucoseAlertPolicy.shouldPlaySound(settings, null, GlucoseRange.LOW, false, false, 0L, now))
+        assertTrue(PhoneGlucoseAlertPolicy.shouldPlaySound(settings, reading(), GlucoseRange.LOW, false, false, 0L, now, confirmedByWatch = true))
+        assertFalse(PhoneGlucoseAlertPolicy.shouldPlaySound(settings, reading(), GlucoseRange.HIGH, false, false, 0L, now, confirmedByWatch = true))
+        assertFalse(PhoneGlucoseAlertPolicy.shouldPlaySound(settings, null, GlucoseRange.LOW, false, false, 0L, now, confirmedByWatch = true))
         assertFalse(PhoneGlucoseAlertPolicy.shouldPlaySound(settings, reading(timestamp = now - settings.staleAfterMillis),
-            GlucoseRange.LOW, false, false, 0L, now))
+            GlucoseRange.LOW, false, false, 0L, now, confirmedByWatch = true))
+    }
+
+    @Test fun `watch without this alarm enabled cannot silence the phone`() {
+        val settings = UserSettings(nightModeEnabled = false)
+        fun mute(settings: UserSettings, hazard: GlucoseRange?) =
+            PhoneGlucoseAlertPolicy.shouldMute(settings, hazard, true, true, now - 1L, now)
+        assertTrue(mute(settings, GlucoseRange.LOW))
+        assertTrue(mute(settings, GlucoseRange.HIGH))
+        assertTrue(mute(settings, null))
+        assertFalse(mute(settings.copy(alertLowHapticEnabled = false), GlucoseRange.LOW))
+        assertTrue(mute(settings.copy(alertLowHapticEnabled = false), GlucoseRange.HIGH))
+        assertFalse(mute(settings.copy(alertHighHapticEnabled = false), GlucoseRange.HIGH))
+        assertFalse(mute(settings.copy(notifyStaleDataWatch = false), null))
+    }
+
+    @Test fun `silent watch card does not replace the phone sound`() {
+        val settings = UserSettings(nightModeEnabled = false, alertLowHapticEnabled = false, watchNotifyOutOfRange = true)
+        assertTrue(PhoneGlucoseAlertPolicy.shouldPlaySound(settings, reading(), GlucoseRange.LOW, true, true, now - 1L, now,
+            confirmedByWatch = true))
+    }
+
+    @Test fun `phone plays when the watch did not confirm the alarm`() {
+        val settings = UserSettings(nightModeEnabled = false)
+        assertTrue(PhoneGlucoseAlertPolicy.shouldPlaySound(settings, reading(), GlucoseRange.LOW, true, true, now - 1L, now,
+            confirmedByWatch = false))
+        assertFalse(PhoneGlucoseAlertPolicy.shouldPlaySound(settings, reading(), GlucoseRange.LOW, true, true, now - 1L, now,
+            confirmedByWatch = true))
+        assertTrue(PhoneGlucoseAlertPolicy.shouldPlaySound(settings, null, null, true, true, now - 1L, now,
+            confirmedByWatch = false))
     }
 }

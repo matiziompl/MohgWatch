@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
  */
 object GlucoseSyncState {
     val latestReading = MutableStateFlow<GlucoseReading?>(null)
+    /** A simulated or demo value; shown with a test mark and never mixed with the real readings. */
+    val testReading = MutableStateFlow<GlucoseReading?>(null)
     val history = MutableStateFlow<List<GlucoseReading>>(emptyList())
     val syncStatusText = MutableStateFlow("Zatrzymany — brak logowania")
     val isSyncing = MutableStateFlow(false)

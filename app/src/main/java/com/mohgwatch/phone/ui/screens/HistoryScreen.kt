@@ -296,7 +296,7 @@ internal fun injectionSummary(injection: Injection): String = listOfNotNull(
 @Composable
 internal fun typeLabel(type: InjectionType): String = when (type) {
     InjectionType.BOLUS -> tr("Bolus", "Bolus")
-    InjectionType.NIGHT -> tr("Nocna", "Night")
+    InjectionType.NIGHT -> tr("Bazowa", "Basal")
 }
 
 @Composable

@@ -68,6 +68,7 @@ class GlucoseSyncService : Service() {
         const val ACTION_STOP_ALERT_SOUND = "com.mohgwatch.STOP_ALERT_SOUND"
         const val XDRIP_ACCOUNT_KEY = "xdrip:local"
         private const val XDRIP_GAP_MS = 7 * 60_000L
+        private const val WATCH_CONFIRMATION_WAIT_MS = 5_000L
         /** Process-wide so the receiver can queue broadcasts before the service instance exists. */
         internal val xdripConfirmer = XDripConfirmer()
         private val controlScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -121,11 +122,13 @@ class GlucoseSyncService : Service() {
         }
         const val ACTION_INJECT_READING = "com.mohgwatch.INJECT_READING"
 
-        fun injectReading(context: Context, value: Float, trendArrow: TrendArrow = TrendArrow.STABLE) {
+        /** Shows a made-up value marked as a test; [alarms] also runs the real alarm rules on it. */
+        fun injectReading(context: Context, value: Float, trendArrow: TrendArrow = TrendArrow.STABLE, alarms: Boolean = true) {
             val intent = Intent(context, GlucoseSyncService::class.java).apply {
                 action = ACTION_INJECT_READING
                 putExtra("glucose_value", value)
                 putExtra("trend_arrow", trendArrow.apiValue)
+                putExtra("alarms", alarms)
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)
@@ -201,6 +204,8 @@ class GlucoseSyncService : Service() {
     @Volatile private var notificationError: String? = null
     @Volatile private var lastNotification: Notification? = null
     private var phoneAlertContext: String? = null
+    private var testEndJob: Job? = null
+    private var testUsedAlarms = false
     private var activeAccountId: String? = null
     private var lastGraphFetch = 0L
     @Volatile private var destroyed = false
@@ -485,7 +490,7 @@ class GlucoseSyncService : Service() {
                         isHigh = value > settings.highThreshold,
                         isLow = value < settings.lowThreshold
                     )
-                    processReading(reading, statusMsg = "Testowy pomiar: ${value.toInt()} mg/dL")
+                    showTestReading(reading, intent?.getBooleanExtra("alarms", true) ?: true)
                 }
                 return START_STICKY
             }
@@ -893,14 +898,51 @@ class GlucoseSyncService : Service() {
         refreshNotification()
         if (shouldNotify && settings.notifyDisconnect) {
             sendAlertNotification("Brak danych z $source", notificationText,
-                settings.disconnectSoundUri, ALERT_DISCONNECT_CHANNEL_ID)
+                settings.disconnectSoundUri, ALERT_DISCONNECT_CHANNEL_ID,
+                measurementTimestamp = GlucoseSyncState.latestReading.value?.timestamp)
         }
     }
 
+    /** A made-up value lives only in [GlucoseSyncState.testReading]: never in the readings, history or sync status. */
+    private suspend fun showTestReading(reading: GlucoseReading, alarms: Boolean) {
+        readingMutex.withLock {
+            val previous = GlucoseSyncState.testReading.value
+            GlucoseSyncState.testReading.value = reading
+            if (alarms) {
+                if (!testUsedAlarms) {
+                    // The first test starts from a clean state, whatever the real glucose is.
+                    glucoseRange = GlucoseRange.NORMAL
+                    phoneAlertContext = null
+                    testUsedAlarms = true
+                }
+                handleGlucoseAlarms(reading, previous, settingsStore.getSettings(), System.currentTimeMillis(), test = true)
+            }
+            dataLayerSender.sendGlucoseReading(reading, test = true)
+            refreshNotification()
+            testEndJob?.cancel()
+            testEndJob = serviceScope.launch {
+                delay(GlucoseReading.TEST_DURATION_MILLIS)
+                readingMutex.withLock { endTestReading() }
+                refreshNotification()
+                // The test may have started the service only for itself.
+                if (!settingsStore.getSettings().isSyncEnabled) stopSelf()
+            }
+        }
+    }
 
-    private suspend fun processReading(
+    /** Forgets the alarm state too, so the next real reading outside the range alarms again. */
+    private fun endTestReading() {
+        GlucoseSyncState.testReading.value = null
+        if (!testUsedAlarms) return
+        testUsedAlarms = false
+        cancelGlucoseAlerts()
+        glucoseRange = GlucoseRange.NORMAL
+        phoneAlertContext = null
+        snoozedHazard = null
+    }
+
+    internal suspend fun processReading(
         rawReading: GlucoseReading,
-        statusMsg: String? = null,
         fromCache: Boolean = false,
         persistReading: Boolean = false
     ) = readingMutex.withLock {
@@ -929,6 +971,10 @@ class GlucoseSyncService : Service() {
             return@withLock
         }
 
+        if (GlucoseSyncState.testReading.value != null) {
+            testEndJob?.cancel()
+            endTestReading()
+        }
         val reading = rawReading
         val fresh = reading.isFreshAt(now, settings.staleAfterMillis)
         GlucoseSyncState.latestReading.value = reading
@@ -939,7 +985,7 @@ class GlucoseSyncService : Service() {
             }
         }
         val sourceName = settings.dataSource.displayName
-        GlucoseSyncState.syncStatusText.value = statusMsg ?: trStr(lang, "Pobrano z $sourceName", "Fetched from $sourceName")
+        GlucoseSyncState.syncStatusText.value = trStr(lang, "Pobrano z $sourceName", "Fetched from $sourceName")
         if (!fromCache && fresh) {
             GlucoseSyncState.lastError.value = null
             GlucoseSyncState.lastSyncTimestamp.value = now
@@ -949,48 +995,7 @@ class GlucoseSyncService : Service() {
         }
 
         Diagnostics.record(this, "MEASUREMENT", "timestamp=${reading.timestamp} ageMs=${now - reading.timestamp} fresh=$fresh cache=$fromCache", activeCycleId)
-        val range = GlucoseAlertPolicy.range(reading.value, settings.lowThreshold, settings.highThreshold)
-        if (!fresh || range == GlucoseRange.NORMAL || !settings.notifyOutOfRange) {
-            cancelGlucoseAlerts()
-            phoneAlertContext = null
-        }
-        val snoozed = AlertSnooze.isActive(this, now)
-        if (fresh && range != GlucoseRange.NORMAL && settings.notifyOutOfRange && snoozed) {
-            // Keep silent but remember the hazard so the watch hears about it when the snooze ends.
-            cancelGlucoseAlerts()
-            phoneAlertContext = null
-            snoozedHazard = range
-        } else if (fresh && range != GlucoseRange.NORMAL && settings.notifyOutOfRange) {
-            val newHazard = GlucoseAlertPolicy.shouldAlert(glucoseRange, range)
-            val muted = PhoneGlucoseAlertPolicy.shouldMute(settings, watchConnected,
-                WatchState.wristStatus.value == WristStatus.ON_WRIST, WatchState.lastUpdateTimestamp.value, now)
-            val context = "${range.name}:${settings.isNightTime()}:$muted"
-            if (newHazard || context != phoneAlertContext) {
-                cancelGlucoseAlerts()
-                val low = range == GlucoseRange.LOW
-                val channel = if (low) ALERT_LOW_CHANNEL_ID else ALERT_HIGH_CHANNEL_ID
-                val sound = if (low) settings.lowGlucoseSoundUri else settings.highGlucoseSoundUri
-                sendAlertNotification("Uwaga na glukozę!",
-                    "Ostatni odczyt to ${GlucoseFormatter.formatWithUnit(reading.value, settings.unit)} (${if (low) "Niski" else "Wysoki"})",
-                    sound, channel)
-                phoneAlertContext = context
-            }
-        }
-        val transition = TrendHaptics.nextDirection(reading, previousReading, now, settings)
-            ?: AlertSnoozePolicy.resumedHazard(snoozedHazard, if (fresh) range else GlucoseRange.NORMAL, snoozed)?.let {
-                if (it == GlucoseRange.LOW) TrendDirection.FALLING else TrendDirection.RISING
-            }
-        if (!snoozed) snoozedHazard = null
-        if (transition != null && snoozed && transition != TrendDirection.STABLE) {
-            Diagnostics.record(this, "WATCH_ALERT_SNOOZED", "type=${transition.hapticType}", activeCycleId)
-        } else if (transition != null && TrendHaptics.shouldSendAlert(settings, transition.hapticType, settings.watchNotifyOutOfRange)) {
-            // STABLE also clears a notification when its optional vibration is disabled.
-            dataLayerSender.sendHapticAlert(transition.hapticType, reading.value,
-                showNotification = settings.watchNotifyOutOfRange,
-                pattern = TrendHaptics.patternFor(settings, transition),
-                measurementTimestamp = reading.timestamp)
-        }
-        glucoseRange = if (fresh) range else GlucoseRange.NORMAL
+        handleGlucoseAlarms(reading, previousReading, settings, now)
 
         // Persisted history makes the next service instance re-evaluate a pending fresh hazard.
         if (!fromCache && fresh) handleConnect()
@@ -1005,6 +1010,60 @@ class GlucoseSyncService : Service() {
             Log.e(TAG, "Failed to update widgets", error)
         }
         refreshNotification()
+    }
+
+    /** Low and high alarms on the phone and the watch; [test] marks them as simulated. */
+    private suspend fun handleGlucoseAlarms(
+        reading: GlucoseReading, previousReading: GlucoseReading?, settings: UserSettings, now: Long, test: Boolean = false
+    ) {
+        val fresh = reading.isFreshAt(now, settings.staleAfterMillis)
+        val range = GlucoseAlertPolicy.range(reading.value, settings.lowThreshold, settings.highThreshold)
+        if (!fresh || range == GlucoseRange.NORMAL || !settings.notifyOutOfRange) {
+            cancelGlucoseAlerts()
+            phoneAlertContext = null
+        }
+        var newAlert = false
+        val snoozed = AlertSnooze.isActive(this, now)
+        if (fresh && range != GlucoseRange.NORMAL && settings.notifyOutOfRange && snoozed) {
+            // Keep silent but remember the hazard so the watch hears about it when the snooze ends.
+            cancelGlucoseAlerts()
+            phoneAlertContext = null
+            snoozedHazard = range
+        } else if (fresh && range != GlucoseRange.NORMAL && settings.notifyOutOfRange) {
+            val newHazard = GlucoseAlertPolicy.shouldAlert(glucoseRange, range)
+            val muted = PhoneGlucoseAlertPolicy.shouldMute(settings, range, watchConnected,
+                WatchState.wristStatus.value == WristStatus.ON_WRIST, WatchState.lastUpdateTimestamp.value, now)
+            val context = "${range.name}:${settings.isNightTime()}:$muted"
+            newAlert = newHazard || phoneAlertContext == null
+            // Putting the watch on during a lasting hazard must not ring the phone again.
+            if (newAlert || (context != phoneAlertContext && !muted)) {
+                cancelGlucoseAlerts()
+                val low = range == GlucoseRange.LOW
+                val channel = if (low) ALERT_LOW_CHANNEL_ID else ALERT_HIGH_CHANNEL_ID
+                val sound = if (low) settings.lowGlucoseSoundUri else settings.highGlucoseSoundUri
+                sendAlertNotification("Uwaga na glukozę!",
+                    "Ostatni odczyt to ${GlucoseFormatter.formatWithUnit(reading.value, settings.unit)} (${if (low) "Niski" else "Wysoki"})",
+                    sound, channel, measurementTimestamp = reading.timestamp, test = test)
+            }
+            phoneAlertContext = context
+        }
+        val transition = TrendHaptics.nextDirection(reading, previousReading, now, settings)
+            ?: AlertSnoozePolicy.resumedHazard(snoozedHazard, if (fresh) range else GlucoseRange.NORMAL, snoozed)?.let {
+                if (it == GlucoseRange.LOW) TrendDirection.FALLING else TrendDirection.RISING
+            }
+            // The watch gets every alarm the phone raises, e.g. after a restart, a data gap or a threshold change.
+            ?: if (newAlert) (if (range == GlucoseRange.LOW) TrendDirection.FALLING else TrendDirection.RISING) else null
+        if (!snoozed) snoozedHazard = null
+        if (transition != null && snoozed && transition != TrendDirection.STABLE) {
+            Diagnostics.record(this, "WATCH_ALERT_SNOOZED", "type=${transition.hapticType}", activeCycleId)
+        } else if (transition != null && TrendHaptics.shouldSendAlert(settings, transition.hapticType, settings.watchNotifyOutOfRange)) {
+            // STABLE also clears a notification when its optional vibration is disabled.
+            dataLayerSender.sendHapticAlert(transition.hapticType, reading.value,
+                showNotification = settings.watchNotifyOutOfRange,
+                pattern = TrendHaptics.patternFor(settings, transition),
+                measurementTimestamp = reading.timestamp, test = test)
+        }
+        glucoseRange = if (fresh) range else GlucoseRange.NORMAL
     }
 
     private suspend fun handleDisconnect(reason: DisconnectReason, source: DataSource) {
@@ -1148,7 +1207,8 @@ class GlucoseSyncService : Service() {
         val latest = GlucoseSyncState.latestReading.value
         val history = GlucoseSyncState.history.value
         val previous = latest?.let { reading -> history.lastOrNull { it.timestamp < reading.timestamp } }
-        val content = OngoingNotificationContent.build(settings, latest, previous, WatchState.statusAt(now), notificationError, now)
+        val content = GlucoseSyncState.testReading.value?.let { OngoingNotificationContent.test(settings, it) }
+            ?: OngoingNotificationContent.build(settings, latest, previous, WatchState.statusAt(now), notificationError, now)
         val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES
         val density = resources.displayMetrics.density
@@ -1181,7 +1241,8 @@ class GlucoseSyncService : Service() {
     }
 
     @Synchronized private fun sendAlertNotification(
-        title: String, content: String, soundUriString: String?, channelId: String, forceMode: String? = null
+        title: String, content: String, soundUriString: String?, channelId: String, forceMode: String? = null,
+        measurementTimestamp: Long? = null, test: Boolean = false
     ) {
         if (destroyed || !serviceScope.isActive) return
         cancelAlert(channelId)
@@ -1195,7 +1256,7 @@ class GlucoseSyncService : Service() {
         val mutePendingIntent = PendingIntent.getService(this, alertId, muteIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(this, channelId)
-            .setContentTitle(if (forceMode != null) "$title (Test)" else title)
+            .setContentTitle(if (forceMode != null || test) "$title (Test)" else title)
             .setContentText(content)
             .setSmallIcon(R.drawable.ic_glucose)
             .setContentIntent(pendingIntent)
@@ -1233,17 +1294,24 @@ class GlucoseSyncService : Service() {
                         else -> AlarmSoundType.DISCONNECT
                     }
                     // Checked before the first play and again before every repetition.
-                    suspend fun allowed(settings: UserSettings): Boolean {
+                    suspend fun allowed(settings: UserSettings, awaitWatch: Boolean = false): Boolean {
                         if (forceMode != null) return true
                         val connected = withTimeoutOrNull(2_000L) { dataLayerSender.isWatchConnected() } ?: false
+                        val expectedAck = measurementTimestamp?.let { WatchAlertAck(expected?.name ?: WatchAlertAck.MISSING_DATA, it) }
+                        if (awaitWatch && PhoneGlucoseAlertPolicy.shouldMute(settings, expected, connected,
+                                WatchState.wristStatus.value == WristStatus.ON_WRIST, WatchState.lastUpdateTimestamp.value, System.currentTimeMillis())) {
+                            withTimeoutOrNull(WATCH_CONFIRMATION_WAIT_MS) { WatchState.alertAck.first { it != null && it == expectedAck } }
+                        }
+                        val confirmed = expectedAck != null && WatchState.alertAck.value == expectedAck
+                        val current = if (test) GlucoseSyncState.testReading.value else GlucoseSyncState.latestReading.value
                         val now = System.currentTimeMillis()
                         if (expected != null && AlertSnooze.isActive(this@GlucoseSyncService, now)) {
                             Diagnostics.record(this@GlucoseSyncService, "PHONE_ALERT_SOUND_SKIPPED", "channel=$channelId snoozed=true")
                             return false
                         }
-                        if (!PhoneGlucoseAlertPolicy.shouldPlaySound(settings, GlucoseSyncState.latestReading.value, expected, connected,
-                                WatchState.wristStatus.value == WristStatus.ON_WRIST, WatchState.lastUpdateTimestamp.value, now)) {
-                            Diagnostics.record(this@GlucoseSyncService, "PHONE_ALERT_SOUND_SKIPPED", "channel=$channelId")
+                        if (!PhoneGlucoseAlertPolicy.shouldPlaySound(settings, current, expected, connected,
+                                WatchState.wristStatus.value == WristStatus.ON_WRIST, WatchState.lastUpdateTimestamp.value, now, confirmedByWatch = confirmed)) {
+                            Diagnostics.record(this@GlucoseSyncService, "PHONE_ALERT_SOUND_SKIPPED", "channel=$channelId watchConfirmed=$confirmed")
                             return false
                         }
                         return true
@@ -1254,7 +1322,7 @@ class GlucoseSyncService : Service() {
                         else -> if (settings.isNightTime()) settings.nightNotificationVolume else settings.notificationVolume
                     }.coerceIn(0f, 1f)
                     val settings = settingsStore.getSettings()
-                    if (!allowed(settings)) return@withLock
+                    if (!allowed(settings, awaitWatch = true)) return@withLock
                     if (volumeFor(settings) <= 0f) return@withLock
                     val repeat = settings.soundRepeat(soundType)
                     val audio = getSystemService(android.media.AudioManager::class.java)

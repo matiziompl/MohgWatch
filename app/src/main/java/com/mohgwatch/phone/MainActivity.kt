@@ -152,6 +152,7 @@ fun MohgWatchNavigation(historyTabEnabled: Boolean = true) {
             composable(Screen.SettingsAccount.route) {
                 SettingsAccountScreen(onBack = onBack, onNavigateToLogin = { onNavigate(Screen.Login) })
             }
+            composable(Screen.SettingsExport.route) { DataExportScreen(onBack) }
             composable(Screen.SettingsTheme.route) { SettingsThemeScreen(AppearanceSettingsSection.PHONE, onBack) }
             composable(Screen.SettingsWidgets.route) { SettingsThemeScreen(AppearanceSettingsSection.WIDGETS, onBack) }
             composable(Screen.SettingsStatus.route) { SettingsThemeScreen(AppearanceSettingsSection.STATUS, onBack) }

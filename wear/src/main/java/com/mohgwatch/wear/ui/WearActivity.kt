@@ -22,9 +22,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.mohgwatch.core.model.GlucoseReading
 import com.mohgwatch.core.util.GlucoseFormatter
 import com.mohgwatch.wear.BuildConfig
 import com.mohgwatch.wear.data.GlucoseRepository
+import com.mohgwatch.wear.service.WatchTestReading
 import com.mohgwatch.wear.service.WristDetectionManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -109,8 +111,29 @@ fun WearAppScreen(repository: GlucoseRepository) {
 
             Spacer(modifier = Modifier.height(8.dp))
 
+            val testReading by WatchTestReading.state.collectAsStateWithLifecycle()
+            LaunchedEffect(testReading) {
+                testReading?.let {
+                    delay(it.timestamp + GlucoseReading.TEST_DURATION_MILLIS - System.currentTimeMillis())
+                    WatchTestReading.state.compareAndSet(it, null)
+                }
+            }
             val reading = readingState
-            if (reading != null) {
+            val test = testReading
+            if (test != null) {
+                Text(
+                    text = "${GlucoseFormatter.format(test.value, settings.unit)} ${test.trendArrow.symbol}",
+                    fontSize = 36.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.error
+                )
+                Text(
+                    text = "TEST: to nie jest prawdziwy pomiar",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center
+                )
+            } else if (reading != null) {
                 val isFresh = reading.isFreshAt(now, settings.staleAfterMillis)
                 Row(
                     verticalAlignment = Alignment.CenterVertically

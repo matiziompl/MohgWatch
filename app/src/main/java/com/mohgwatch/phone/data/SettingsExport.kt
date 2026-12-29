@@ -67,6 +67,10 @@ internal object SettingsExport {
         return settings
     }
 
+    /** The source belongs with the credentials; like them, the patient profile is never imported. */
+    fun forImport(imported: UserSettings, current: UserSettings): UserSettings = imported.copy(
+        dataSource = current.dataSource, patientName = current.patientName, patientBirthDate = current.patientBirthDate)
+
     fun read(input: InputStream): UserSettings {
         val bytes = ByteArrayOutputStream()
         val buffer = ByteArray(8192)

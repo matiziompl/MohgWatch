@@ -27,6 +27,7 @@ sealed class Screen(val route: String, val tab: NavigationTab? = NavigationTab.S
     data object SettingsStatus : Screen("settings/status")
     data object SettingsOngoingNotification : Screen("settings/ongoing-notification")
     data object SettingsAccount : Screen("settings/account")
+    data object SettingsExport : Screen("settings/export")
     data object Logs : Screen("settings/logs")
     data object Diagnostics : Screen("settings/diagnostics")
     data object SettingsTestSounds : Screen("settings/tests/sounds")
@@ -37,7 +38,7 @@ sealed class Screen(val route: String, val tab: NavigationTab? = NavigationTab.S
         val notificationPages: List<Screen> get() = listOf(NotificationGlucose, NotificationHaptics,
             NotificationSounds, NotificationNight, NotificationConnection, NotificationWrist)
         val settingsPages: List<Screen> get() = listOf(SettingsDiabetes, SettingsDoses, SettingsInjections, SettingsSync,
-            SettingsTheme, SettingsWidgets, SettingsHome, SettingsStatus, SettingsOngoingNotification, SettingsAccount, Logs, Diagnostics)
+            SettingsTheme, SettingsWidgets, SettingsHome, SettingsStatus, SettingsOngoingNotification, SettingsAccount, SettingsExport, Logs, Diagnostics)
         val testPages: List<Screen> get() = listOf(SettingsTestSounds, SettingsTestWatch, SettingsTestSimulation)
         val all: List<Screen> get() = listOf(Login, Status, History, Settings, SettingsNotifications) +
             notificationPages + settingsPages + testPages

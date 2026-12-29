@@ -27,11 +27,11 @@ class DataLayerSender(private val context: Context, private val cycleId: () -> S
     }
 
     /**
-     * Wysyła najnowszy odczyt glukozy na zegarek.
+     * Wysyła najnowszy odczyt glukozy na zegarek; [test] oznacza wartość z symulacji lub Demo.
      */
-    suspend fun sendGlucoseReading(reading: GlucoseReading) {
+    suspend fun sendGlucoseReading(reading: GlucoseReading, test: Boolean = false) {
         operation("glucose_reading") {
-            val request = PutDataMapRequest.create(DataLayerPaths.GLUCOSE_DATA).apply {
+            val request = PutDataMapRequest.create(if (test) DataLayerPaths.TEST_READING else DataLayerPaths.GLUCOSE_DATA).apply {
                 dataMap.putFloat(DataLayerPaths.Keys.GLUCOSE_VALUE, reading.value)
                 dataMap.putInt(DataLayerPaths.Keys.TREND_ARROW, reading.trendArrow.apiValue)
                 dataMap.putLong(DataLayerPaths.Keys.TIMESTAMP, reading.timestamp)
@@ -127,7 +127,8 @@ class DataLayerSender(private val context: Context, private val cycleId: () -> S
         showNotification: Boolean = false,
         pattern: com.mohgwatch.core.model.TrendVibrationPattern? = null,
         preview: Boolean = false,
-        measurementTimestamp: Long? = null
+        measurementTimestamp: Long? = null,
+        test: Boolean = false
     ) {
         operation("haptic_alert") {
             val request = PutDataMapRequest.create(DataLayerPaths.HAPTIC_ALERT).apply {
@@ -136,6 +137,7 @@ class DataLayerSender(private val context: Context, private val cycleId: () -> S
                 measurementTimestamp?.let { dataMap.putLong(DataLayerPaths.Keys.MEASUREMENT_TIMESTAMP, it) }
                 pattern?.let { dataMap.putString(DataLayerPaths.Keys.HAPTIC_PATTERN, it.name) }
                 dataMap.putBoolean(DataLayerPaths.Keys.HAPTIC_PREVIEW, preview)
+                dataMap.putBoolean(DataLayerPaths.Keys.IS_TEST, test)
                 if (glucoseValue != null) {
                     dataMap.putFloat(DataLayerPaths.Keys.GLUCOSE_VALUE, glucoseValue)
                 }

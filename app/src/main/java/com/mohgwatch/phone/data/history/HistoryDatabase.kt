@@ -70,6 +70,9 @@ interface HistoryDao {
     @Query("SELECT * FROM glucose_readings WHERE timestamp >= :from ORDER BY timestamp, source")
     suspend fun readingsSince(from: Long): List<GlucoseRecord>
 
+    @Query("SELECT * FROM glucose_readings WHERE timestamp BETWEEN :from AND :to ORDER BY timestamp, source")
+    suspend fun readingsBetween(from: Long, to: Long): List<GlucoseRecord>
+
     @Query("DELETE FROM glucose_readings WHERE timestamp < :cutoff")
     suspend fun deleteReadingsBefore(cutoff: Long): Int
 
@@ -84,6 +87,9 @@ interface HistoryDao {
 
     @Query("SELECT * FROM injections WHERE timestamp BETWEEN :from AND :to ORDER BY timestamp DESC")
     fun injections(from: Long, to: Long): Flow<List<Injection>>
+
+    @Query("SELECT * FROM injections WHERE timestamp BETWEEN :from AND :to ORDER BY timestamp")
+    suspend fun injectionList(from: Long, to: Long): List<Injection>
 
     @Query("SELECT * FROM injections WHERE timestamp >= :from ORDER BY timestamp")
     suspend fun injectionsSince(from: Long): List<Injection>

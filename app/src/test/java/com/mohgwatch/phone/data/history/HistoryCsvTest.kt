@@ -33,7 +33,7 @@ class HistoryCsvTest {
         val lines = csv.removePrefix("﻿").split("\r\n")
         assertEquals("Data i godzina;Strefa;Czas UTC;Typ;Posiłek;Węglowodany [g];Insulina [j];Mnożnik;Notatka", lines[0])
         assertEquals("2026-01-15 14:05;UTC+01:00;2026-01-15 13:05;Bolus;Obiad;55;6,5;1,2;po spacerze", lines[1])
-        assertEquals("2026-07-15 15:05;UTC+02:00;2026-07-15 13:05;Nocna;;;3;;", lines[2])
+        assertEquals("2026-07-15 15:05;UTC+02:00;2026-07-15 13:05;Bazowa;;;3;;", lines[2])
     }
 
     @Test fun `notes with separators, quotes and line breaks are quoted`() {

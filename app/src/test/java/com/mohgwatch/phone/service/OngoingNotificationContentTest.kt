@@ -27,6 +27,13 @@ class OngoingNotificationContentTest {
         assertEquals("2 min temu · LibreLinkUp", content.subText)
     }
 
+    @Test fun `test data is marked and never looks like a real reading`() {
+        val content = OngoingNotificationContent.test(pl, reading(55f, 0, TrendArrow.FALLING))
+        assertEquals("TEST 55 ↘", content.title)
+        assertEquals("Dane testowe, to nie jest prawdziwy pomiar", content.text)
+        assertNull(content.subText)
+    }
+
     @Test fun `title uses the user unit`() {
         val content = build(settings = pl.copy(unit = GlucoseUnit.MMOL_L), latest = reading(162f, 1, TrendArrow.RISING), previous = reading(153f, 6))
         assertEquals("%.1f ↗".format(162f / 18.0182f), content.title)

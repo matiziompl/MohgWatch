@@ -107,6 +107,8 @@ class SettingsStore(private val context: Context) {
         val MEAL_CYCLE_INCLUDES_NIGHT = booleanPreferencesKey("meal_cycle_includes_night")
         val XDRIP_SENSOR_START = longPreferencesKey("xdrip_sensor_start")
         val XDRIP_SENSOR_LIFETIME_HOURS = intPreferencesKey("xdrip_sensor_lifetime_hours")
+        val PATIENT_NAME = stringPreferencesKey("patient_name")
+        val PATIENT_BIRTH_DATE = stringPreferencesKey("patient_birth_date")
     }
 
     private fun <T> allowed(value: T?, options: List<T>, default: T): T = value?.takeIf { it in options } ?: default
@@ -211,7 +213,9 @@ class SettingsStore(private val context: Context) {
             insulinWheel = prefs[Keys.INSULIN_WHEEL] ?: true,
             mealCycleIncludesNight = prefs[Keys.MEAL_CYCLE_INCLUDES_NIGHT] ?: false,
             xdripSensorStartMillis = (prefs[Keys.XDRIP_SENSOR_START] ?: 0L).coerceAtLeast(0L),
-            xdripSensorLifetimeHours = (prefs[Keys.XDRIP_SENSOR_LIFETIME_HOURS] ?: 240).coerceIn(1, SensorLife.MAX_LIFETIME_HOURS)
+            xdripSensorLifetimeHours = (prefs[Keys.XDRIP_SENSOR_LIFETIME_HOURS] ?: 240).coerceIn(1, SensorLife.MAX_LIFETIME_HOURS),
+            patientName = (prefs[Keys.PATIENT_NAME] ?: "").take(UserSettings.PATIENT_NAME_MAX_LENGTH),
+            patientBirthDate = prefs[Keys.PATIENT_BIRTH_DATE]?.takeIf(PatientProfile::isValidBirthDate) ?: ""
         )
     }
 
@@ -305,6 +309,8 @@ class SettingsStore(private val context: Context) {
             prefs[Keys.MEAL_CYCLE_INCLUDES_NIGHT] = settings.mealCycleIncludesNight
             prefs[Keys.XDRIP_SENSOR_START] = settings.xdripSensorStartMillis.coerceAtLeast(0L)
             prefs[Keys.XDRIP_SENSOR_LIFETIME_HOURS] = settings.xdripSensorLifetimeHours.coerceIn(1, SensorLife.MAX_LIFETIME_HOURS)
+            prefs[Keys.PATIENT_NAME] = settings.patientName.take(UserSettings.PATIENT_NAME_MAX_LENGTH)
+            prefs[Keys.PATIENT_BIRTH_DATE] = settings.patientBirthDate.takeIf(PatientProfile::isValidBirthDate) ?: ""
         }
     }
 }

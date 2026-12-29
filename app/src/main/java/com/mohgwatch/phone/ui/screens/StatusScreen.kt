@@ -62,6 +62,7 @@ fun StatusScreen(onNavigate: (Screen) -> Unit) {
     val settings by settingsStore.settingsFlow.collectAsState(initial = com.mohgwatch.core.model.UserSettings())
 
     val liveReading by GlucoseSyncState.latestReading.collectAsState()
+    val testReading by GlucoseSyncState.testReading.collectAsState()
     val syncStatusText by GlucoseSyncState.syncStatusText.collectAsState()
     val isSyncing by GlucoseSyncState.isSyncing.collectAsState()
     val lastError by GlucoseSyncState.lastError.collectAsState()
@@ -137,14 +138,15 @@ fun StatusScreen(onNavigate: (Screen) -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    if (settings.showSourceOnStatus) tr("Ostatni odczyt z ${settings.dataSource.displayName}", "Last reading from ${settings.dataSource.displayName}")
+                    if (testReading != null) tr("TEST: dane testowe, to nie jest prawdziwy pomiar", "TEST: test data, not a real reading")
+                    else if (settings.showSourceOnStatus) tr("Ostatni odczyt z ${settings.dataSource.displayName}", "Last reading from ${settings.dataSource.displayName}")
                     else tr("Ostatni odczyt", "Last reading"),
                     style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (testReading != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(if (compact) 6.dp else 12.dp))
 
-                val reading = liveReading
+                val reading = testReading ?: liveReading
                 if (reading != null) {
                     val valueStr = GlucoseFormatter.format(reading.value, settings.unit)
                     val rangeColor = when {

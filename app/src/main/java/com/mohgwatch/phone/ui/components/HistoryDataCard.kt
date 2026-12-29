@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -38,13 +37,49 @@ import kotlinx.coroutines.withContext
 
 private enum class CsvKind { GLUCOSE, INJECTIONS }
 
-/** Retention of the local history and its CSV export; files are written only where the user picks. */
+/** Retention of the local history (Profil). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun HistoryDataCard(settings: UserSettings?) {
+fun HistoryRetentionCard(settings: UserSettings?) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settingsStore = remember { SettingsStore(context) }
+    SettingsCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(tr("Historia i wstrzyknięcia", "History and injections"), style = MaterialTheme.typography.titleMedium)
+        Text(
+            tr("Odczyty glukozy i dziennik wstrzyknięć są zapisywane tylko na telefonie i w jego kopii zapasowej Google. Nie trafiają do eksportu ustawień.",
+                "Glucose readings and the injection log are stored only on this phone and in its Google backup. They are not part of the settings export."),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(tr("Przechowuj odczyty glukozy", "Keep glucose readings"), style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            UserSettings.HISTORY_RETENTION_DAYS.forEach { days ->
+                FilterChip(
+                    selected = settings?.historyRetentionDays == days,
+                    enabled = settings != null,
+                    onClick = {
+                        scope.launch { settingsStore.saveSettings(settingsStore.getSettings().copy(historyRetentionDays = days)) }
+                    },
+                    label = { Text(retentionLabel(days)) }
+                )
+            }
+        }
+        Text(
+            tr("Starsze odczyty są usuwane raz na dobę. Wstrzyknięcia nie są usuwane automatycznie.",
+                "Older readings are removed once a day. Injections are never removed automatically."),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/** CSV export of the local history (Eksport danych); files are written only where the user picks. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun CsvExportCard() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var rangeDays by rememberSaveable { mutableStateOf<Int?>(30) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
@@ -88,34 +123,13 @@ fun HistoryDataCard(settings: UserSettings?) {
     }
 
     SettingsCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(tr("Historia i wstrzyknięcia", "History and injections"), style = MaterialTheme.typography.titleMedium)
+        Text(tr("Eksport CSV (Excel)", "CSV export (Excel)"), style = MaterialTheme.typography.titleMedium)
         Text(
-            tr("Odczyty glukozy i dziennik wstrzyknięć są zapisywane tylko na telefonie i w jego kopii zapasowej Google. Nie trafiają do eksportu ustawień.",
-                "Glucose readings and the injection log are stored only on this phone and in its Google backup. They are not part of the settings export."),
+            tr("Pliki z odczytami glukozy i dziennikiem wstrzyknięć do otwarcia w Excelu.",
+                "Glucose readings and the injection log as files for Excel."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Text(tr("Przechowuj odczyty glukozy", "Keep glucose readings"), style = MaterialTheme.typography.labelLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            UserSettings.HISTORY_RETENTION_DAYS.forEach { days ->
-                FilterChip(
-                    selected = settings?.historyRetentionDays == days,
-                    enabled = settings != null,
-                    onClick = {
-                        scope.launch { settingsStore.saveSettings(settingsStore.getSettings().copy(historyRetentionDays = days)) }
-                    },
-                    label = { Text(retentionLabel(days)) }
-                )
-            }
-        }
-        Text(
-            tr("Starsze odczyty są usuwane raz na dobę. Wstrzyknięcia nie są usuwane automatycznie.",
-                "Older readings are removed once a day. Injections are never removed automatically."),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        HorizontalDivider()
-        Text(tr("Eksport CSV (Excel)", "CSV export (Excel)"), style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(7, 30, 90, null).forEach { days ->
                 FilterChip(

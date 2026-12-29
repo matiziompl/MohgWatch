@@ -47,7 +47,7 @@ class DataLayerListenerService : WearableListenerService() {
 
     override fun onMessageReceived(messageEvent: com.google.android.gms.wearable.MessageEvent) {
         if (messageEvent.path == DataLayerPaths.REQUEST_WRIST_CHECK) {
-            WristDetectionManager.requestStatusUpdate(notify = true)
+            WristDetectionManager.requestStatusUpdate()
         }
     }
 
@@ -60,6 +60,7 @@ class DataLayerListenerService : WearableListenerService() {
             try {
                 when (path) {
                     DataLayerPaths.GLUCOSE_DATA -> handleGlucoseData(event)
+                    DataLayerPaths.TEST_READING -> WatchTestReading.receive(readingOf(event), System.currentTimeMillis())
                     DataLayerPaths.GLUCOSE_HISTORY -> handleGlucoseHistory(event)
                     DataLayerPaths.SETTINGS -> handleSettings(event)
                     DataLayerPaths.CONNECTION_STATUS -> handleConnectionStatus(event)
@@ -71,16 +72,20 @@ class DataLayerListenerService : WearableListenerService() {
         }
     }
 
-    private fun handleGlucoseData(event: DataEvent) {
+    private fun readingOf(event: DataEvent): GlucoseReading {
         val dataMap = DataMapItem.fromDataItem(event.dataItem).dataMap
-
-        val reading = GlucoseReading(
+        return GlucoseReading(
             value = dataMap.getFloat(DataLayerPaths.Keys.GLUCOSE_VALUE),
             trendArrow = TrendArrow.fromApiValue(dataMap.getInt(DataLayerPaths.Keys.TREND_ARROW)),
             timestamp = dataMap.getLong(DataLayerPaths.Keys.TIMESTAMP),
             isHigh = dataMap.getBoolean(DataLayerPaths.Keys.IS_HIGH),
             isLow = dataMap.getBoolean(DataLayerPaths.Keys.IS_LOW)
         )
+    }
+
+    private fun handleGlucoseData(event: DataEvent) {
+        val reading = readingOf(event)
+        WatchTestReading.state.value = null
 
         Log.d(TAG, "Odebrano odczyt: ${reading.value} ${reading.trendArrow.symbol}")
         WatchGlucoseNotifications.observeReading(reading)
@@ -235,9 +240,12 @@ class DataLayerListenerService : WearableListenerService() {
             return
         }
 
-        val measurementTimestamp = if (dataMap.containsKey(DataLayerPaths.Keys.MEASUREMENT_TIMESTAMP)) {
+        val test = dataMap.getBoolean(DataLayerPaths.Keys.IS_TEST, false)
+        val sentMeasurementTimestamp = if (dataMap.containsKey(DataLayerPaths.Keys.MEASUREMENT_TIMESTAMP)) {
             dataMap.getLong(DataLayerPaths.Keys.MEASUREMENT_TIMESTAMP)
         } else null
+        // A test must not make the gate skip a real measurement taken shortly before it.
+        val measurementTimestamp = sentMeasurementTimestamp.takeUnless { test }
         val notificationToken = synchronized(glucoseAlertNotifications) {
             val token = glucoseAlertNotifications.begin(type,
                 eventTimestamp = dataMap.getLong(DataLayerPaths.Keys.TIMESTAMP),
@@ -255,7 +263,7 @@ class DataLayerListenerService : WearableListenerService() {
 
         scope.launch {
             WatchGlucoseNotifications.postAlert(this@DataLayerListenerService, type, glucoseVal,
-                measurementTimestamp, showNotificationExplicit, glucoseAlertNotifications, notificationToken)
+                measurementTimestamp, showNotificationExplicit, glucoseAlertNotifications, notificationToken, test)
         }
         if (vibrator == null || !vibrator.hasVibrator()) return
 
@@ -272,13 +280,23 @@ class DataLayerListenerService : WearableListenerService() {
                 requestedPattern?.let { TrendVibrationPattern.fromName(it) }) ?: return@launch
             if (TrendHaptics.isAlertEnabled(wearSettings, type)) {
                 val effect = android.os.VibrationEffect.createWaveform(waveform.timings, waveform.amplitudes, -1)
-                glucoseAlertNotifications.applyIfCurrent(notificationToken) {
+                val vibrated = glucoseAlertNotifications.applyIfCurrent(notificationToken) {
                     val now = android.os.SystemClock.elapsedRealtime()
                     if (type == "LOW" || type == "HIGH") {
-                        watchHapticPriority.playCritical(now, waveform.timings.sum() + 100L) { vibrator.vibrate(effect) }
+                        watchHapticPriority.playCritical(now, waveform.timings.sum() + 100L) {
+                            // Without the alarm usage Android may silently drop it in the background or in Do Not Disturb.
+                            @Suppress("DEPRECATION")
+                            vibrator.vibrate(effect, android.media.AudioAttributes.Builder()
+                                .setUsage(android.media.AudioAttributes.USAGE_ALARM).build())
+                        }
                     } else {
                         watchHapticPriority.playOptional(optionalHapticToken, now) { vibrator.vibrate(effect) }
                     }
+                }
+                val totalSilence = getSystemService(android.app.NotificationManager::class.java)
+                    .currentInterruptionFilter == android.app.NotificationManager.INTERRUPTION_FILTER_NONE
+                if (vibrated && !totalSilence && type != "STABLE" && sentMeasurementTimestamp != null) {
+                    PhoneAlertControl.confirmAlarm(this@DataLayerListenerService, WatchAlertAck(type, sentMeasurementTimestamp))
                 }
             }
         }

@@ -124,7 +124,7 @@ class GlucoseDoseSitesWidget : GlanceAppWidget() {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        val lines = listOf("Ś: $b", "O: $l", "K: $d", "N: $n")
+                        val lines = listOf("Ś: $b", "O: $l", "K: $d", "B: $n")
                         Spacer(modifier = GlanceModifier.defaultWeight())
                         lines.forEach { line ->
                             Text(
