@@ -36,4 +36,4 @@ chosen data source and the paired watch.
 
 MohgWatch is a personal project, not a medical device. Do not make treatment decisions based on it alone.
 
-Wersja aplikacji: v3.3
+Wersja aplikacji: v3.4

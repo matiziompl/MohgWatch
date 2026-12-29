@@ -59,6 +59,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.mohgwatch.core.model.GlucoseUnit
 import com.mohgwatch.phone.data.SettingsStore
+import com.mohgwatch.phone.data.history.HistoryCsv
 import com.mohgwatch.phone.data.report.ReportExporter
 import com.mohgwatch.phone.data.report.ReportSection
 import com.mohgwatch.phone.data.report.ReportStats
@@ -67,7 +68,6 @@ import com.mohgwatch.phone.ui.components.CsvExportCard
 import com.mohgwatch.phone.ui.components.SettingsCard
 import com.mohgwatch.phone.util.tr
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
@@ -103,7 +103,7 @@ private fun PdfReportCard() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings by remember { SettingsStore(context).settingsFlow }.collectAsState(initial = null)
-    val today = LocalDate.now(ZoneId.systemDefault())
+    val today = LocalDate.now(HistoryCsv.POLAND)
     var fromDay by rememberSaveable { mutableStateOf(today.minusDays(14).toEpochDay()) }
     var toDay by rememberSaveable { mutableStateOf(today.minusDays(1).toEpochDay()) }
     var selected by rememberSaveable { mutableStateOf(ReportSection.entries.map { it.name }.toSet()) }
@@ -155,9 +155,10 @@ private fun PdfReportCard() {
 
     SettingsCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(tr("Raport PDF", "PDF report"), style = MaterialTheme.typography.titleMedium)
+        val source = settings?.let { " (${it.dataSource.displayName})" }.orEmpty()
         Text(
-            tr("Raport w układzie LibreView z odczytów i dziennika wstrzyknięć zapisanych na telefonie. Imię, nazwisko i datę urodzenia ustawisz w Profilu.",
-                "A LibreView-style report from the readings and injection log stored on this phone. Set the name and birth date in Profile."),
+            tr("Raport w układzie LibreView z odczytów i dziennika wstrzyknięć zapisanych na telefonie. Zawiera tylko odczyty z aktualnie wybranego źródła$source. Imię, nazwisko i datę urodzenia ustawisz w Profilu.",
+                "A LibreView-style report from the readings and injection log stored on this phone. It contains only readings from the currently selected source$source. Set the name and birth date in Profile."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

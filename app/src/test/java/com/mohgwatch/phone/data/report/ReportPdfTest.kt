@@ -98,4 +98,25 @@ class ReportPdfTest {
         assertTrue(count > 0)
         return count
     }
+
+    @Test fun `readings, axis and injections share one time scale on DST days`() {
+        for (day in listOf(LocalDate.of(2026, 3, 29), LocalDate.of(2026, 10, 25), LocalDate.of(2026, 11, 10))) {
+            val noon = day.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+            val stats = ReportStats(ReportInput(day, day, zone, listOf(GlucoseRecord(noon, 0, 60f, 0)),
+                listOf(Injection(timestamp = noon, type = InjectionType.BOLUS, insulinUnits = 7.0)), 70f, 180f, 250f, Long.MAX_VALUE))
+            var axis = Float.NaN
+            var injection = Float.NaN
+            var reading = Float.NaN
+            val canvas = object : Canvas(Bitmap.createBitmap(ReportPdf.W, ReportPdf.H, Bitmap.Config.ARGB_8888)) {
+                override fun drawText(value: String, x: Float, y: Float, paint: Paint) {
+                    if (value == "12:00") axis = x + paint.measureText(value) / 2
+                    if (value == "7j") injection = x - 1.5f
+                }
+                override fun drawCircle(cx: Float, cy: Float, radius: Float, paint: Paint) { if (reading.isNaN()) reading = cx }
+            }
+            ReportPdf(stats, meta()).draw(setOf(ReportSection.DAILY_LOG)) { _, drawOn -> drawOn(canvas) }
+            assertEquals("injection on $day", axis, injection, 0.1f)
+            assertEquals("reading on $day", axis, reading, 0.1f)
+        }
+    }
 }

@@ -12,6 +12,7 @@ import com.mohgwatch.core.util.GlucoseFormatter
 import com.mohgwatch.phone.data.history.HistoryCsv
 import com.mohgwatch.phone.data.history.Injection
 import com.mohgwatch.phone.data.history.InjectionType
+import com.mohgwatch.phone.ui.chart.ChartScale
 import java.io.OutputStream
 import java.time.DayOfWeek
 import java.time.Instant
@@ -183,6 +184,8 @@ internal class ReportPdf(private val stats: ReportStats, private val meta: Repor
 
     // ---- 2. Monthly ----
 
+    private val lowsByDate: Map<LocalDate, Int> by lazy { stats.lowEvents.groupingBy { it.date }.eachCount() }
+
     private fun months(): List<LocalDate> = generateSequence(input.from.withDayOfMonth(1)) { it.plusMonths(1) }
         .takeWhile { !it.isAfter(input.to) }.toList()
 
@@ -196,7 +199,6 @@ internal class ReportPdf(private val stats: ReportStats, private val meta: Repor
         val weeks = ((last.toEpochDay() - first.toEpochDay() + 1) / 7).toInt()
         val cellH = minOf(100f, (H - 90f - TOP - 40f) / weeks)
         val byDate = stats.days.associateBy { it.date }
-        val lowsByDate = stats.lowEvents.groupingBy { it.date }.eachCount()
         for (w in 0 until weeks) for (c in 0 until 7) {
             val date = first.plusDays((w * 7 + c).toLong())
             val r = RectF(M + c * cellW, TOP + 38f + w * cellH, M + (c + 1) * cellW, TOP + 38f + (w + 1) * cellH)
@@ -221,9 +223,9 @@ internal class ReportPdf(private val stats: ReportStats, private val meta: Repor
         text(day.date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", pl)).uppercase(pl), M, top + 8f, bold(10f, ACCENT))
         val chart = RectF(M + 30f, top + 16f, W - M, top + 136f)
         glucoseAxes(chart, labels = true)
-        timeAxis(chart, 2)
+        dayAxis(chart, day, 2)
         dayLine(chart, day, compact = false)
-        injectionMarks(chart, day.injections)
+        injectionMarks(chart, day)
         val (min, max) = day.hourlyMinMax()
         val tableTop = top + 156f
         val colW = (W - M - (M + 70f)) / 24f
@@ -378,9 +380,10 @@ internal class ReportPdf(private val stats: ReportStats, private val meta: Repor
             val r = RectF(M + 50f, top + 6f, chartRight, top + rowH - 18f)
             glucoseAxes(r, labels = false)
             dayLine(r, d, compact = true)
-            injectionMarks(r, d.injections)
-            if (i == week.lastIndex) timeAxis(r, 6)
-            val lows = stats.lowEvents.count { it.date == d.date }
+            injectionMarks(r, d)
+            // Every row has its own lines: a DST day is an hour shorter or longer than its neighbours.
+            dayAxis(r, d, 6, labels = i == week.lastIndex)
+            val lows = lowsByDate[d.date] ?: 0
             listOf(
                 if (d.filled == 0) "–" else "${g(d.mean)}", "${dec(d.carbs, 0)} g", "${dec(d.bolus + d.basal, 1)} j", "$lows"
             ).forEachIndexed { k, v -> textRight(v, chartRight + 50f + k * 50f, top + 30f, bold(9f, if (k == 3 && lows > 0) LOW else TEXT)) }
@@ -444,7 +447,8 @@ internal class ReportPdf(private val stats: ReportStats, private val meta: Repor
     // ---- Charts ----
 
     private fun yOf(r: RectF, mgDl: Float) = r.bottom - r.height() * (mgDl.coerceIn(0f, CHART_MAX) / CHART_MAX)
-    private fun xOf(r: RectF, minuteOfDay: Float) = r.left + r.width() * (minuteOfDay / 1440f)
+    /** The only time scale of single-day charts: readings, hour lines and injections. */
+    private fun xOf(r: RectF, day: ReportDay, millis: Long) = r.left + r.width() * day.fractionAt(millis)
 
     private fun Canvas.glucoseAxes(r: RectF, labels: Boolean) {
         drawRect(r.left, yOf(r, input.high), r.right, yOf(r, input.low), fill(TARGET_BAND))
@@ -459,19 +463,21 @@ internal class ReportPdf(private val stats: ReportStats, private val meta: Repor
         }
     }
 
-    private fun Canvas.timeAxis(r: RectF, stepHours: Int) {
-        for (h in 0..24 step stepHours) {
-            val x = xOf(r, h * 60f)
-            drawLine(x, r.top, x, r.bottom, stroke(0.25f, LINE))
-            textCenter("%02d:00".format(h % 24), x, r.bottom + 9f, regular(6f, GRAY))
+    private fun Canvas.dayAxis(r: RectF, day: ReportDay, stepHours: Int, labels: Boolean = true) {
+        ChartScale.hourTicks(day.startMillis, day.endMillis, input.zone, stepHours).forEach { tick ->
+            hourLine(r, xOf(r, day, tick), if (labels) Instant.ofEpochMilli(tick).atZone(input.zone).format(hm) else null)
         }
+    }
+
+    private fun Canvas.hourLine(r: RectF, x: Float, label: String?) {
+        drawLine(x, r.top, x, r.bottom, stroke(0.25f, LINE))
+        label?.let { textCenter(it, x, r.bottom + 9f, regular(6f, GRAY)) }
     }
 
     private fun Canvas.dayLine(r: RectF, day: ReportDay, compact: Boolean) {
         if (compact) drawRect(r.left, yOf(r, input.high), r.right, yOf(r, input.low), fill(TARGET_BAND))
         if (compact) drawRect(r, stroke(0.4f, LINE))
-        // By slot position: DST days (23 or 25 h) still span the full width and the line stays monotonic.
-        val pos = day.values.indices.map { it.toFloat() / day.values.size }
+        val pos = day.values.indices.map { day.fractionAt(day.startMillis + it * ReportStats.SLOT_MS) }
         series(r, pos, day.values.toList(), stroke(if (compact) 0.8f else 1.2f, MEDIAN), colorByRange = true)
     }
 
@@ -496,7 +502,8 @@ internal class ReportPdf(private val stats: ReportStats, private val meta: Repor
         // Room on the right for the percentile labels.
         val r = if (labels) RectF(area.left, area.top, area.right - 18f, area.bottom) else area
         glucoseAxes(r, labels)
-        timeAxis(r, 3)
+        // All days overlaid by local hour, always 24 hours wide.
+        for (h in 0..24 step 3) hourLine(r, r.left + r.width() * h / 24f, "%02d:00".format(h % 24))
         fun band(lower: (PercentileBin) -> Float, upper: (PercentileBin) -> Float, color: Int) {
             var path: Path? = null
             var back = ArrayList<Pair<Float, Float>>()
@@ -537,10 +544,9 @@ internal class ReportPdf(private val stats: ReportStats, private val meta: Repor
         drawRect(x + 350f, y - 7f, x + 366f, y + 1f, fill(TARGET_BAND)); text("Zakres docelowy", x + 370f, y, regular(7.5f))
     }
 
-    private fun Canvas.injectionMarks(r: RectF, injections: List<Injection>) {
-        injections.forEach { i ->
-            val z = Instant.ofEpochMilli(i.timestamp).atZone(input.zone)
-            val x = xOf(r, z.hour * 60f + z.minute)
+    private fun Canvas.injectionMarks(r: RectF, day: ReportDay) {
+        day.injections.forEach { i ->
+            val x = xOf(r, day, i.timestamp)
             val color = if (i.type == InjectionType.NIGHT) BASAL else BOLUS
             drawLine(x, r.bottom, x, r.bottom - 10f, stroke(1f, color))
             text("${dec(i.insulinUnits, 1)}j", x + 1.5f, r.bottom - 3f, regular(5.5f, color))

@@ -8,6 +8,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /** Topics of the PDF report, in the order LibreView prints them. */
@@ -45,7 +46,12 @@ internal class ReportDay(val date: LocalDate, val startMillis: Long, val values:
     val bolus: Double get() = injections.filter { it.type == InjectionType.BOLUS }.sumOf { it.insulinUnits }
     val basal: Double get() = injections.filter { it.type == InjectionType.NIGHT }.sumOf { it.insulinUnits }
 
+    val endMillis: Long get() = startMillis + values.size * ReportStats.SLOT_MS
+
     fun slotAt(millis: Long): Int = ((millis - startMillis) / ReportStats.SLOT_MS).toInt()
+
+    /** Position on this day's time axis, 0..1; elapsed time, so days of 23 and 25 hours stay in order. */
+    fun fractionAt(millis: Long): Float = (millis - startMillis).toFloat() / (endMillis - startMillis)
 
     /** Local hour (0..23) → min and max reading, NaN without data. DST days keep 24 local hours. */
     fun hourlyMinMax(): Pair<FloatArray, FloatArray> {
@@ -75,6 +81,9 @@ internal class MealEntry(val injection: Injection, val window: Int, val pre: Flo
  * [HOLD_MS]), so dense 1-minute data and sparse 15-minute history weigh the same per unit of time.
  */
 internal class ReportStats(val input: ReportInput) {
+    private val readings = input.readings.filter { it.valueMgDl.isFinite() && it.valueMgDl > 0f }.sortedBy { it.timestamp }
+    /** Real readings behind the slots, at most one per slot; held values are only for the charts and shares. */
+    private val samples = ArrayList<GlucoseRecord>()
     val days: List<ReportDay> = buildDays()
     private val allValues: FloatArray = days.flatMap { d -> d.values.filter { !it.isNaN() } }.toFloatArray()
 
@@ -92,9 +101,9 @@ internal class ReportStats(val input: ReportInput) {
     val gmiPercent: Float get() = 3.31f + 0.02392f * mean
     val gmiMmolMol: Float get() = 12.71f + 4.70587f * (mean / MMOL_FACTOR)
     /** Share of the counted time with a reading, in %. */
-    val coveragePercent: Double get() {
+    val coveragePercent: Double by lazy {
         val counted = days.sumOf { it.countedSlots }
-        return if (counted == 0) 0.0 else days.sumOf { it.filled }.toDouble() / counted * 100.0
+        if (counted == 0) 0.0 else days.sumOf { it.filled }.toDouble() / counted * 100.0
     }
 
     val shares: RangeShares get() {
@@ -108,24 +117,31 @@ internal class ReportStats(val input: ReportInput) {
             veryHigh = share { it > input.veryHigh })
     }
 
-    /** Runs of at least 15 minutes below the low threshold; a missing slot ends a run. */
+    /**
+     * At least two low readings lasting 15 minutes or more. A run ends at the first reading that is not low;
+     * before a gap it ends at its last low reading, because later values are unknown.
+     */
     val lowEvents: List<LowEvent> = buildList {
-        var start = -1L
-        var length = 0
-        var date: LocalDate? = null
-        fun close() {
-            if (length >= LOW_EVENT_SLOTS) add(LowEvent(start, length * SLOT_MINUTES, date!!))
-            length = 0
-        }
-        days.forEach { day ->
-            day.values.forEachIndexed { i, v ->
-                if (!v.isNaN() && v < input.low) {
-                    if (length == 0) { start = day.startMillis + i * SLOT_MS; date = day.date }
-                    length++
-                } else close()
+        var start = 0L
+        var last = 0L
+        var count = 0
+        fun close(end: Long) {
+            val minutes = ((end - start) / 60_000.0).roundToInt()
+            if (count >= 2 && minutes >= LOW_EVENT_MINUTES) {
+                add(LowEvent(start, minutes, Instant.ofEpochMilli(start).atZone(input.zone).toLocalDate()))
             }
+            count = 0
         }
-        close()
+        samples.forEach { reading ->
+            if (count > 0 && reading.timestamp - last >= HOLD_MS) close(last)
+            if (reading.valueMgDl < input.low) {
+                // A run continuing from the day before the report counts from the report's start.
+                if (count == 0) start = maxOf(reading.timestamp, days.first().startMillis)
+                last = reading.timestamp
+                count++
+            } else if (count > 0) close(reading.timestamp)
+        }
+        if (count > 0) close(last)
     }
 
     /** 96 bins of 15 minutes, smoothed over neighbouring bins; null where there are too few slots. */
@@ -177,12 +193,12 @@ internal class ReportStats(val input: ReportInput) {
     val bolusPerDay: Double get() = days.sumOf { it.bolus } / dayCount.coerceAtLeast(1)
     val basalPerDay: Double get() = days.sumOf { it.basal } / dayCount.coerceAtLeast(1)
 
-    /** Glucose at the bolus time and its highest value in the following 2 hours. */
+    /** Glucose at the bolus time and the highest reading measured in the following 2 hours (NaN without one). */
     val meals: List<MealEntry> by lazy {
         injections.filter { it.type == InjectionType.BOLUS }.map { injection ->
             val minute = Instant.ofEpochMilli(injection.timestamp).atZone(input.zone).let { it.hour * 60 + it.minute }
             MealEntry(injection, mealWindow(minute), valueAt(injection.timestamp),
-                maxBetween(injection.timestamp + 1, injection.timestamp + POST_MEAL_MS))
+                peakAfter(injection.timestamp, injection.timestamp + POST_MEAL_MS))
         }
     }
 
@@ -209,19 +225,20 @@ internal class ReportStats(val input: ReportInput) {
         return day.values.getOrElse(slot) { Float.NaN }
     }
 
-    private fun maxBetween(fromMillis: Long, toMillis: Long): Float {
+    /** Only readings taken after [fromMillis]; a slot could still hold the value from before it. */
+    private fun peakAfter(fromMillis: Long, toMillis: Long): Float {
+        val first = -readings.binarySearch { if (it.timestamp <= fromMillis) -1 else 1 } - 1
         var max = Float.NaN
-        var t = fromMillis
-        while (true) {
-            val v = valueAt(minOf(t, toMillis))
-            if (!v.isNaN() && (max.isNaN() || v > max)) max = v
-            if (t >= toMillis) return max
-            t += SLOT_MS
+        for (i in first until readings.size) {
+            if (readings[i].timestamp > toMillis) break
+            if (max.isNaN() || readings[i].valueMgDl > max) max = readings[i].valueMgDl
         }
+        return max
     }
 
     private fun buildDays(): List<ReportDay> {
-        val readings = input.readings.filter { it.valueMgDl.isFinite() && it.valueMgDl > 0f }.sortedBy { it.timestamp }
+        val injectionsByDate = input.injections.sortedBy { it.timestamp }
+            .groupBy { Instant.ofEpochMilli(it.timestamp).atZone(input.zone).toLocalDate() }
         var j = -1
         val result = ArrayList<ReportDay>()
         var date = input.from
@@ -233,29 +250,28 @@ internal class ReportStats(val input: ReportInput) {
             val minutes = IntArray(slots) {
                 Instant.ofEpochMilli(start + it * SLOT_MS).atZone(input.zone).let { z -> z.hour * 60 + z.minute }
             }
-            for (i in 0 until slots) {
-                val t = start + i * SLOT_MS
-                while (j + 1 < readings.size && readings[j + 1].timestamp <= t) j++
-                if (j >= 0 && t - readings[j].timestamp < HOLD_MS) values[i] = readings[j].valueMgDl
-            }
             val counted = if (input.nowMillis >= end) slots
                 else ceil((input.nowMillis - start).coerceAtLeast(0L) / SLOT_MS.toDouble()).toInt().coerceIn(0, slots)
             // A held reading must not reach into the future part of today.
-            for (i in counted until slots) values[i] = Float.NaN
-            val dayInjections = input.injections.filter { it.timestamp in start until end }.sortedBy { it.timestamp }
-            result += ReportDay(date, start, values, minutes, counted, dayInjections)
+            for (i in 0 until counted) {
+                val t = start + i * SLOT_MS
+                while (j + 1 < readings.size && readings[j + 1].timestamp <= t) j++
+                if (j < 0 || t - readings[j].timestamp >= HOLD_MS) continue
+                values[i] = readings[j].valueMgDl
+                if (samples.lastOrNull() !== readings[j]) samples += readings[j]
+            }
+            result += ReportDay(date, start, values, minutes, counted, injectionsByDate[date].orEmpty())
             date = date.plusDays(1)
         }
         return result
     }
 
     companion object {
-        const val SLOT_MINUTES = 5
-        const val SLOT_MS = SLOT_MINUTES * 60_000L
+        const val SLOT_MS = 5 * 60_000L
         /** A reading stands for at most this long; covers 15-minute LibreLinkUp history with some jitter. */
         const val HOLD_MS = 16 * 60_000L
         const val VERY_LOW = 54f
-        const val LOW_EVENT_SLOTS = 3
+        const val LOW_EVENT_MINUTES = 15
         const val MMOL_FACTOR = 18.0182f
         const val POST_MEAL_MS = 2 * 3_600_000L
         const val MEAL_CURVE_BEFORE_MS = 3_600_000L

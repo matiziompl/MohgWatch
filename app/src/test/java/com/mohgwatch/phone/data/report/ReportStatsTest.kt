@@ -115,4 +115,58 @@ class ReportStatsTest {
         assertEquals(1 + 1 + 11 + 1 + 1 + 3 + 1 + 1, ReportStats.estimatePages(from, to, all))
         assertEquals(1, ReportStats.estimatePages(from, to, setOf(ReportSection.AGP)))
     }
+
+    private fun bolusAt(minute: Int) = Injection(timestamp = start + minute * min, type = InjectionType.BOLUS, insulinUnits = 2.0)
+
+    @Test fun `value after the bolus ignores the reading before it`() {
+        val readings = every(5, 0, 1440) { if (it <= 540) 300f else 120f }
+        val meal = stats(readings, listOf(bolusAt(542))).meals.single()
+        assertEquals(300f, meal.pre, 0.01f)
+        assertEquals(120f, meal.post, 0.01f)
+    }
+
+    @Test fun `value after the bolus is missing without a later reading within 2 hours`() {
+        val before = every(5, 0, 545) { 300f }
+        assertTrue(stats(before, listOf(bolusAt(540))).meals.single().post.isNaN())
+        val late = GlucoseRecord(start + 661 * min, 0, 150f, 0)
+        assertTrue(stats(before + late, listOf(bolusAt(540))).meals.single().post.isNaN())
+    }
+
+    @Test fun `single low reading is not a low event but still fills the chart`() {
+        val alone = stats(listOf(GlucoseRecord(start + 600 * min, 0, 60f, 0)))
+        assertEquals(0, alone.lowEvents.size)
+        assertEquals(4, alone.days.single().filled)
+        // 15-minute history: one low value between normal ones.
+        assertEquals(0, stats(every(15, 0, 1440) { if (it == 600) 60f else 120f }).lowEvents.size)
+        // The same value again after a gap is not a continuous event either.
+        assertEquals(0, stats(listOf(600, 640).map { GlucoseRecord(start + it * min, 0, 60f, 0) }).lowEvents.size)
+    }
+
+    @Test fun `two low readings 15 minutes apart are a low event`() {
+        val measured = stats(every(15, 0, 1440) { if (it in 600..615) 60f else 120f }).lowEvents.single()
+        assertEquals(start + 600 * min, measured.startMillis)
+        assertEquals(30, measured.minutes)
+        // Without a later reading only the measured time counts.
+        assertEquals(15, stats(listOf(600, 615).map { GlucoseRecord(start + it * min, 0, 60f, 0) }).lowEvents.single().minutes)
+    }
+
+    @Test fun `minute readings and midnight keep a low event in one piece`() {
+        val next = day.plusDays(1)
+        val event = stats(every(1, 1400, 1500) { if (it in 1420 until 1460) 60f else 120f }, to = next).lowEvents.single()
+        assertEquals(40, event.minutes)
+        assertEquals(day, event.date)
+    }
+
+    @Test fun `injections are split into days in one pass however long the report is`() {
+        var passes = 0
+        val source = (0 until 400).map { Injection(timestamp = start + it * 1440 * min + 60 * min, type = InjectionType.BOLUS, insulinUnits = 1.0) }
+        val counted = object : AbstractList<Injection>() {
+            override val size get() = source.size
+            override fun get(index: Int) = source[index]
+            override fun iterator(): Iterator<Injection> { passes++; return source.iterator() }
+        }
+        val s = stats(emptyList(), counted, to = day.plusDays(299))
+        assertEquals(300, s.injections.size)
+        assertTrue("passes=$passes", passes <= 2)
+    }
 }
