@@ -35,7 +35,7 @@ class WatchGlucoseNotificationPolicyTest {
         assertEquals(GlucoseNotificationUpdate.IGNORE,
             WatchGlucoseNotificationPolicy.alert(settings, "HIGH", false, now - settings.staleAfterMillis, null, now))
         assertEquals(GlucoseNotificationUpdate.IGNORE,
-            WatchGlucoseNotificationPolicy.alert(settings, "HIGH", false, now + 1L, null, now))
+            WatchGlucoseNotificationPolicy.alert(settings, "HIGH", false, now + 30_001L, null, now))
         assertEquals(GlucoseNotificationUpdate.HIGH,
             WatchGlucoseNotificationPolicy.alert(settings, "HIGH", false, now - 1_000L, now - 1_000L, now))
     }
@@ -65,7 +65,7 @@ class WatchGlucoseNotificationPolicyTest {
         for ((measurement, preferences) in listOf(
             reading(120f) to settings,
             reading(timestamp = now - settings.staleAfterMillis) to settings,
-            reading(timestamp = now + 1L) to settings,
+            reading(timestamp = now + 30_001L) to settings,
             reading(Float.NaN) to settings,
             reading() to settings.copy(watchNotifyOutOfRange = false),
             reading() to settings.copy(notifyOutOfRange = false),
@@ -74,5 +74,38 @@ class WatchGlucoseNotificationPolicyTest {
             assertEquals(GlucoseNotificationUpdate.CANCEL,
                 WatchGlucoseNotificationPolicy.refresh(true, measurement, preferences, now))
         }
+    }
+
+    @Test fun hazardAfterAGapIsNotBlockedByTheExpiredReading() {
+        assertEquals(GlucoseNotificationUpdate.LOW, WatchGlucoseNotificationPolicy.alert(
+            settings, "LOW", false, now - 1_000L, now - settings.staleAfterMillis, now))
+    }
+
+    @Test fun delayedAlarmIsSilentWhenTheNewestReadingIsNoLongerInThatRange() {
+        val alarm = now - 60_000L
+        fun vibrates(type: String, latest: GlucoseReading?) =
+            WatchGlucoseNotificationPolicy.shouldVibrate(type, alarm, latest, settings, now)
+        assertFalse(vibrates("LOW", reading(120f)))
+        assertFalse(vibrates("LOW", reading(240f)))
+        assertFalse(vibrates("HIGH", reading(120f)))
+        assertFalse(vibrates("STABLE", reading(55f)))
+        // The newest reading may come from a phone clock that is slightly ahead.
+        assertFalse(vibrates("LOW", reading(120f, now + 30_000L)))
+    }
+
+    @Test fun currentAlarmStillVibrates() {
+        val alarm = now - 60_000L
+        fun vibrates(type: String, latest: GlucoseReading?, at: Long? = alarm) =
+            WatchGlucoseNotificationPolicy.shouldVibrate(type, at, latest, settings, now)
+        assertTrue(vibrates("LOW", reading(50f)))
+        assertTrue(vibrates("STABLE", reading(120f)))
+        assertTrue(vibrates("LOW", null))
+        // Older, equal or invalid cached values say nothing about this alarm.
+        assertTrue(vibrates("LOW", reading(120f, alarm - 1L)))
+        assertTrue(vibrates("LOW", reading(55f, alarm)))
+        assertTrue(vibrates("LOW", reading(120f, now + 30_001L)))
+        assertTrue(vibrates("LOW", reading(120f), at = null))
+        assertFalse(vibrates("LOW", null, at = now - settings.staleAfterMillis))
+        assertTrue(vibrates("LOW", null, at = now + 30_000L))
     }
 }

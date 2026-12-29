@@ -27,6 +27,22 @@ internal object WatchGlucoseNotificationPolicy {
         return if (type == "LOW") GlucoseNotificationUpdate.LOW else GlucoseNotificationUpdate.HIGH
     }
 
+    /**
+     * Checked right before the vibration; a null [measurementTimestamp] is a test. A delayed alarm is dropped only
+     * when a newer reading left its range: the phone does not send another alarm for a lasting hazard.
+     */
+    fun shouldVibrate(type: String, measurementTimestamp: Long?, latest: GlucoseReading?, settings: UserSettings, now: Long): Boolean {
+        if (measurementTimestamp == null) return true
+        if (!WatchStaleDataPolicy.isFresh(measurementTimestamp, now, settings.staleAfterMillis)) return false
+        if (latest == null || latest.timestamp <= measurementTimestamp || !latest.isFreshAt(now, settings.staleAfterMillis)) return true
+        val range = GlucoseAlertPolicy.range(latest.value, settings.lowThreshold, settings.highThreshold)
+        return range == when (type) {
+            "LOW" -> GlucoseRange.LOW
+            "HIGH" -> GlucoseRange.HIGH
+            else -> GlucoseRange.NORMAL
+        }
+    }
+
     fun refresh(
         hasVisibleNotification: Boolean,
         reading: GlucoseReading?,

@@ -15,7 +15,8 @@ class GlucoseReadingFreshnessTest {
     }
 
     @Test fun invalidAndFutureMeasurementTimesAreNotFresh() {
-        assertFalse(reading.isFreshAt(999_999L))
+        assertTrue(reading.isFreshAt(reading.timestamp - 30_000L))
+        assertFalse(reading.isFreshAt(reading.timestamp - 30_001L))
         assertFalse(reading.copy(timestamp = 0L).isFreshAt(100L))
     }
 

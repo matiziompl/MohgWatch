@@ -357,7 +357,7 @@ class LibreLinkUpClient(private val diagnostic: (String, String) -> Unit = { _, 
  * Konwertuje GlucoseMeasurement DTO na model GlucoseReading.
  */
 internal fun GlucoseMeasurement.toGlucoseReading(): GlucoseReading? {
-    val parsedTimestamp = TimestampParser.parseTimestamp(timestamp)
+    val parsedTimestamp = TimestampParser.parseTimestamp(timestamp, factoryTimestamp)
         ?: TimestampParser.parseFactoryTimestamp(factoryTimestamp)
         ?: return null
 

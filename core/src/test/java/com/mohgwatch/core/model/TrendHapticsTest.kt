@@ -32,7 +32,7 @@ class TrendHapticsTest {
     @Test fun ignoresDuplicateOlderFutureAndTenMinuteOldMeasurements() {
         assertNull(TrendHaptics.nextDirection(reading(TrendArrow.FALLING, value = 69f), reading(TrendArrow.RISING, value = 120f), now))
         assertNull(TrendHaptics.nextDirection(reading(TrendArrow.FALLING, now - 1000, 69f), reading(TrendArrow.RISING, value = 120f), now))
-        assertNull(TrendHaptics.nextDirection(reading(TrendArrow.RISING, now + 1, 181f), null, now))
+        assertNull(TrendHaptics.nextDirection(reading(TrendArrow.RISING, now + 30_001, 181f), null, now))
         assertNull(TrendHaptics.nextDirection(reading(TrendArrow.RISING, now - 600_000, 181f), null, now))
     }
 
@@ -143,5 +143,22 @@ class TrendHapticsTest {
         assertFalse(TrendHaptics.shouldSendAlert(UserSettings(), "UNKNOWN", showNotification = true))
         assertTrue(TrendHaptics.shouldSendAlert(UserSettings(), "LOW"))
         assertTrue(TrendHaptics.shouldSendAlert(UserSettings(), "HIGH"))
+    }
+
+    @Test fun sameHazardAfterAMeasurementGapAlertsAgain() {
+        val gap = UserSettings().staleAfterMillis
+        assertEquals(TrendDirection.FALLING, TrendHaptics.nextDirection(
+            reading(TrendArrow.STABLE, value = 60f), reading(TrendArrow.STABLE, now - gap, 60f), now))
+        assertEquals(TrendDirection.RISING, TrendHaptics.nextDirection(
+            reading(TrendArrow.STABLE, value = 250f), reading(TrendArrow.STABLE, now - gap, 250f), now))
+        assertNull(TrendHaptics.nextDirection(
+            reading(TrendArrow.STABLE, value = 60f), reading(TrendArrow.STABLE, now - gap + 1, 60f), now))
+    }
+
+    @Test fun gapKeepsRecoveryAndDoesNotAnnounceNormalValues() {
+        val gap = UserSettings().staleAfterMillis
+        assertEquals(TrendDirection.STABLE, TrendHaptics.nextDirection(
+            reading(TrendArrow.STABLE), reading(TrendArrow.STABLE, now - gap, 60f), now))
+        assertNull(TrendHaptics.nextDirection(reading(TrendArrow.STABLE), reading(TrendArrow.STABLE, now - gap), now))
     }
 }

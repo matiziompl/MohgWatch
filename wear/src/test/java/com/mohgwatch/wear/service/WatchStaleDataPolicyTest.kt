@@ -25,7 +25,8 @@ class WatchStaleDataPolicyTest {
     fun `missing invalid and future timestamps do not appear fresh`() {
         assertFalse(WatchStaleDataPolicy.isFresh(null, 1_000_000))
         assertFalse(WatchStaleDataPolicy.isFresh(0, 1_000_000))
-        assertFalse(WatchStaleDataPolicy.isFresh(1_000_001, 1_000_000))
+        assertTrue(WatchStaleDataPolicy.isFresh(1_030_000, 1_000_000))
+        assertFalse(WatchStaleDataPolicy.isFresh(1_030_001, 1_000_000))
     }
 
     @Test
@@ -50,7 +51,7 @@ class WatchStaleDataPolicyTest {
 
     @Test
     fun `future measurement remains invalid with a longer timeout`() {
-        assertFalse(WatchStaleDataPolicy.isFresh(1_000_001, 1_000_000, 60 * 60_000L))
+        assertFalse(WatchStaleDataPolicy.isFresh(1_030_001, 1_000_000, 60 * 60_000L))
         assertFalse(WatchStaleDataPolicy.shouldAlert(null, 1_000_000, true, false, 3 * 60_000L))
     }
 }

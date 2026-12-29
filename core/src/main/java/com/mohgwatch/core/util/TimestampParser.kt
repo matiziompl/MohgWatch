@@ -10,16 +10,22 @@ import java.time.format.DateTimeFormatterBuilder
 import java.time.format.ResolverStyle
 import java.util.Locale
 
-/** Local LibreLinkUp timestamps follow the current device zone; factory timestamps default to UTC. */
+/**
+ * Local LibreLinkUp timestamps follow the current device zone; factory timestamps default to UTC.
+ * The local hour repeated in autumn is ambiguous, so there the factory timestamp decides.
+ */
 object TimestampParser {
     private val localFormat = DateTimeFormatterBuilder().parseCaseInsensitive()
         .appendPattern("M/d/uuuu h:mm:ss a").toFormatter(Locale.US)
         .withResolverStyle(ResolverStyle.STRICT)
 
-    fun parseTimestamp(timestamp: String?): Long? {
+    fun parseTimestamp(timestamp: String?, factoryTimestamp: String? = null): Long? {
         if (timestamp.isNullOrBlank()) return null
         return try {
-            LocalDateTime.parse(timestamp, localFormat).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            val local = LocalDateTime.parse(timestamp, localFormat)
+            val zone = ZoneId.systemDefault()
+            val repeated = zone.rules.getValidOffsets(local).size > 1
+            (if (repeated) parseFactoryTimestamp(factoryTimestamp) else null) ?: local.atZone(zone).toInstant().toEpochMilli()
         } catch (_: DateTimeException) {
             parseFactoryTimestamp(timestamp)
         }
@@ -27,15 +33,18 @@ object TimestampParser {
 
     fun parseFactoryTimestamp(timestamp: String?): Long? {
         if (timestamp.isNullOrBlank()) return null
-        return try {
-            DateTimeFormatter.ISO_DATE_TIME.parse(timestamp, Instant::from).toEpochMilli()
+        try {
+            return DateTimeFormatter.ISO_DATE_TIME.parse(timestamp, Instant::from).toEpochMilli()
         } catch (_: DateTimeException) {
+            // No offset: UTC in one of the formats below.
+        }
+        for (format in listOf(localFormat, DateTimeFormatter.ISO_LOCAL_DATE_TIME)) {
             try {
-                LocalDateTime.parse(timestamp, DateTimeFormatter.ISO_LOCAL_DATE_TIME)
-                    .toInstant(ZoneOffset.UTC).toEpochMilli()
+                return LocalDateTime.parse(timestamp, format).toInstant(ZoneOffset.UTC).toEpochMilli()
             } catch (_: DateTimeException) {
-                null
+                // Try the next format.
             }
         }
+        return null
     }
 }

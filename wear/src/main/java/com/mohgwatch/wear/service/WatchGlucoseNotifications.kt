@@ -14,6 +14,7 @@ import com.mohgwatch.core.util.GlucoseFormatter
 import com.mohgwatch.wear.data.GlucoseRepository
 import com.mohgwatch.wear.data.WearSettingsStore
 import com.mohgwatch.wear.ui.WearActivity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -23,13 +24,28 @@ internal object WatchGlucoseNotifications {
     private const val NOTIFICATION_ID = 2002
     private val mutex = Mutex()
     private val observationLock = Any()
-    private var newestObservedMeasurement = 0L
+    private var newestObserved: GlucoseReading? = null
+    private val newestObservedMeasurement get() = newestObserved?.timestamp ?: 0L
 
     fun observeReading(reading: GlucoseReading) {
-        if (!reading.value.isFinite() || reading.timestamp <= 0 || reading.timestamp > System.currentTimeMillis()) return
+        if (!reading.value.isFinite() || reading.timestamp <= 0 ||
+            reading.timestamp > System.currentTimeMillis() + GlucoseReading.FUTURE_TOLERANCE_MILLIS) return
         synchronized(observationLock) {
-            newestObservedMeasurement = maxOf(newestObservedMeasurement, reading.timestamp)
+            if (reading.timestamp > newestObservedMeasurement) newestObserved = reading
         }
+    }
+
+    /** Newest reading, also one still waiting for its database write; a broken database must not stop an alarm. */
+    suspend fun latestReading(context: Context): GlucoseReading? {
+        val stored = try {
+            GlucoseRepository(context).getLatest()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.e("WatchGlucoseNotifications", "Nie można odczytać ostatniego pomiaru", error)
+            null
+        }
+        return synchronized(observationLock) { listOfNotNull(stored, newestObserved).maxByOrNull { it.timestamp } }
     }
 
     suspend fun postAlert(

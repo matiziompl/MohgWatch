@@ -34,7 +34,9 @@ object TrendHaptics {
         val previous = previousReading?.let {
             GlucoseAlertPolicy.range(it.value, settings.lowThreshold, settings.highThreshold)
         } ?: GlucoseRange.NORMAL
-        if (current == previous) return null
+        val gap = previousReading != null &&
+            GlucoseAlertPolicy.isGap(previousReading.timestamp, reading.timestamp, settings.staleAfterMillis)
+        if (current == previous && (current == GlucoseRange.NORMAL || !gap)) return null
         return when (current) {
             GlucoseRange.LOW -> TrendDirection.FALLING
             GlucoseRange.HIGH -> TrendDirection.RISING

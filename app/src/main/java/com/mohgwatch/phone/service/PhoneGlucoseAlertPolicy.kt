@@ -1,5 +1,6 @@
 package com.mohgwatch.phone.service
 
+import com.mohgwatch.core.model.DisconnectReason
 import com.mohgwatch.core.model.GlucoseAlertPolicy
 import com.mohgwatch.core.model.GlucoseRange
 import com.mohgwatch.core.model.GlucoseReading
@@ -18,6 +19,11 @@ internal object PhoneGlucoseAlertPolicy {
 
     fun shouldMute(settings: UserSettings, hazard: GlucoseRange?, connected: Boolean, worn: Boolean, wristTimestamp: Long, now: Long): Boolean =
         alarmsOnWatch(settings, hazard) && settings.shouldMutePhoneAlert(connected, worn && GlucoseAlertPolicy.hasRecentWristStatus(wristTimestamp, now))
+
+    /** How long to wait with the missing-data alarm; 0 = now. Without any reading the limit runs from the first failure. */
+    fun missingDataAlarmDelay(reason: DisconnectReason, latestTimestamp: Long?, failingSince: Long, now: Long, staleAfterMillis: Long): Long =
+        if (reason == DisconnectReason.AUTH_ERROR) 0L
+        else ((latestTimestamp ?: failingSince) + staleAfterMillis - now).coerceAtLeast(0L)
 
     fun shouldPlaySound(
         settings: UserSettings, reading: GlucoseReading?, expectedRange: GlucoseRange?,

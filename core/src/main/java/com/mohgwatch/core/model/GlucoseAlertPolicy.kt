@@ -12,6 +12,10 @@ object GlucoseAlertPolicy {
     fun shouldAlert(previous: GlucoseRange, current: GlucoseRange): Boolean =
         previous != current && current != GlucoseRange.NORMAL
 
+    /** After a gap as long as the freshness limit the previous measurement says nothing about the current one. */
+    fun isGap(previousTimestamp: Long, timestamp: Long, staleAfterMillis: Long): Boolean =
+        timestamp - previousTimestamp >= staleAfterMillis
+
     fun hasRecentWristStatus(timestamp: Long, nowMillis: Long): Boolean =
         timestamp > 0L && timestamp <= nowMillis && nowMillis - timestamp < GlucoseReading.STALE_AFTER_MILLIS
 }

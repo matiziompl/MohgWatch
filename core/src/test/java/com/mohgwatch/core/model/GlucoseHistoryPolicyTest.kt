@@ -20,8 +20,8 @@ class GlucoseHistoryPolicyTest {
     @Test fun dropsOldAndInvalidFutureSamples() {
         val cutoff = now - 24 * 60 * 60_000L
         val merged = GlucoseHistoryPolicy.merge(emptyList(), listOf(
-            reading(0), reading(cutoff - 1), reading(cutoff), reading(now), reading(now + 1)
+            reading(0), reading(cutoff - 1), reading(cutoff), reading(now), reading(now + 30_000), reading(now + 30_001)
         ), now)
-        assertEquals(listOf(cutoff, now), merged.map { it.timestamp })
+        assertEquals(listOf(cutoff, now, now + 30_000), merged.map { it.timestamp })
     }
 }

@@ -18,4 +18,16 @@ class GlucoseMeasurementConversionTest {
         assertEquals(1_790_858_096_000L, reading.timestamp)
         assertFalse(reading.isFreshAt(reading.timestamp + 10 * 60_000L))
     }
+
+    @Test fun `readings keep moving forward through the repeated autumn hour`() {
+        val original = java.util.TimeZone.getDefault()
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Warsaw"))
+            val beforeChange = measurement("10/25/2026 2:59:00 AM", "10/25/2026 12:59:00 AM").toGlucoseReading()!!
+            val afterChange = measurement("10/25/2026 2:00:00 AM", "10/25/2026 1:00:00 AM").toGlucoseReading()!!
+            assertEquals(60_000L, afterChange.timestamp - beforeChange.timestamp)
+        } finally {
+            java.util.TimeZone.setDefault(original)
+        }
+    }
 }

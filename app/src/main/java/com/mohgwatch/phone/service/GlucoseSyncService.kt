@@ -200,6 +200,9 @@ class GlucoseSyncService : Service() {
     // State tracking for alerts
     private var glucoseRange = GlucoseRange.NORMAL
     @Volatile private var isCurrentlyDisconnected = false
+    @Volatile private var missingDataAlerted = false
+    @Volatile private var failingSince = 0L
+    private var missingDataJob: Job? = null
     /** Error or missing-data text shown under the title until a fresh reading arrives. */
     @Volatile private var notificationError: String? = null
     @Volatile private var lastNotification: Notification? = null
@@ -700,9 +703,7 @@ class GlucoseSyncService : Service() {
         cancelGlucoseAlerts()
         if (switched) {
             // The new source reports its own outage.
-            isCurrentlyDisconnected = false
-            notificationError = null
-            cancelAlert(ALERT_DISCONNECT_CHANNEL_ID)
+            endOutage()
         }
         GlucoseSyncState.history.value = historyStore.load(key)
         GlucoseSyncState.latestReading.value = GlucoseSyncState.history.value.lastOrNull()
@@ -878,12 +879,13 @@ class GlucoseSyncService : Service() {
         if (networkBlocked == true) DisconnectReason.ANDROID_NETWORK_BLOCKED else DisconnectReason.NETWORK_ERROR
 
     /** Missing-data messages always name the failing source, regardless of the visibility switches. */
-    private suspend fun reportFailure(reason: DisconnectReason, message: String, notice: String? = null) {
+    internal suspend fun reportFailure(reason: DisconnectReason, message: String, notice: String? = null) {
         Log.w(TAG, message)
         Diagnostics.record(this, "SYNC_FAILURE", "reason=$reason; $message", activeCycleId)
         val settings = settingsStore.getSettings()
         val source = settings.dataSource.displayName
-        val shouldNotify = !isCurrentlyDisconnected
+        val now = System.currentTimeMillis()
+        if (!isCurrentlyDisconnected) failingSince = now
         isCurrentlyDisconnected = true
         handleDisconnect(reason, settings.dataSource)
         val notificationText = notice ?: when (reason) {
@@ -896,11 +898,30 @@ class GlucoseSyncService : Service() {
         GlucoseSyncState.lastError.value = message
         notificationError = notificationText
         refreshNotification()
-        if (shouldNotify && settings.notifyDisconnect) {
+        missingDataJob?.cancel()
+        if (!settings.notifyDisconnect) return
+        val wait = PhoneGlucoseAlertPolicy.missingDataAlarmDelay(reason, GlucoseSyncState.latestReading.value?.timestamp,
+            failingSince, now, settings.staleAfterMillis)
+        suspend fun alarm() = readingMutex.withLock {
+            if (!isCurrentlyDisconnected || missingDataAlerted) return@withLock
+            missingDataAlerted = true
             sendAlertNotification("Brak danych z $source", notificationText,
                 settings.disconnectSoundUri, ALERT_DISCONNECT_CHANNEL_ID,
                 measurementTimestamp = GlucoseSyncState.latestReading.value?.timestamp)
         }
+        // The limit may pass between two sync cycles.
+        if (wait == 0L) alarm() else missingDataJob = serviceScope.launch {
+            delay(wait)
+            if (settingsStore.getSettings().notifyDisconnect) alarm()
+        }
+    }
+
+    private fun endOutage() {
+        isCurrentlyDisconnected = false
+        missingDataAlerted = false
+        missingDataJob?.cancel()
+        notificationError = null
+        cancelAlert(ALERT_DISCONNECT_CHANNEL_ID)
     }
 
     /** A made-up value lives only in [GlucoseSyncState.testReading]: never in the readings, history or sync status. */
@@ -956,9 +977,7 @@ class GlucoseSyncService : Service() {
             if (rawReading.timestamp == previousReading.timestamp && rawReading.isFreshAt(now, settings.staleAfterMillis) && !fromCache) {
                 GlucoseSyncState.lastSyncTimestamp.value = now
                 GlucoseSyncState.lastError.value = null
-                isCurrentlyDisconnected = false
-                notificationError = null
-                cancelAlert(ALERT_DISCONNECT_CHANNEL_ID)
+                endOutage()
                 if (persistReading) activeAccountId?.let {
                     historyStore.save(it, GlucoseSyncState.history.value)
                     Diagnostics.record(this, "MEASUREMENT_SAVED", "duplicate=true timestamp=${rawReading.timestamp}", activeCycleId)
@@ -989,9 +1008,7 @@ class GlucoseSyncService : Service() {
         if (!fromCache && fresh) {
             GlucoseSyncState.lastError.value = null
             GlucoseSyncState.lastSyncTimestamp.value = now
-            isCurrentlyDisconnected = false
-            notificationError = null
-            cancelAlert(ALERT_DISCONNECT_CHANNEL_ID)
+            endOutage()
         }
 
         Diagnostics.record(this, "MEASUREMENT", "timestamp=${reading.timestamp} ageMs=${now - reading.timestamp} fresh=$fresh cache=$fromCache", activeCycleId)
@@ -1030,7 +1047,9 @@ class GlucoseSyncService : Service() {
             phoneAlertContext = null
             snoozedHazard = range
         } else if (fresh && range != GlucoseRange.NORMAL && settings.notifyOutOfRange) {
-            val newHazard = GlucoseAlertPolicy.shouldAlert(glucoseRange, range)
+            val gap = previousReading != null &&
+                GlucoseAlertPolicy.isGap(previousReading.timestamp, reading.timestamp, settings.staleAfterMillis)
+            val newHazard = GlucoseAlertPolicy.shouldAlert(if (gap) GlucoseRange.NORMAL else glucoseRange, range)
             val muted = PhoneGlucoseAlertPolicy.shouldMute(settings, range, watchConnected,
                 WatchState.wristStatus.value == WristStatus.ON_WRIST, WatchState.lastUpdateTimestamp.value, now)
             val context = "${range.name}:${settings.isNightTime()}:$muted"
@@ -1101,6 +1120,7 @@ class GlucoseSyncService : Service() {
         pollTimerJob = null
         syncJob?.cancel()
         syncJob = null
+        missingDataJob?.cancel()
         SyncScheduler.cancel(this)
         SyncWatchdogWorker.cancel(this)
         cancelSound()
@@ -1329,22 +1349,32 @@ class GlucoseSyncService : Service() {
                     val originalVolume = audio.getStreamVolume(android.media.AudioManager.STREAM_ALARM)
                     val player = android.media.MediaPlayer()
                     try {
-                        player.setAudioAttributes(android.media.AudioAttributes.Builder()
-                            .setUsage(android.media.AudioAttributes.USAGE_ALARM)
-                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-                        val uri = soundUriString?.let { android.net.Uri.parse(it) }
-                            ?: android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM)
-                        player.setDataSource(this@GlucoseSyncService, uri)
+                        AlarmSoundLoop.open(
+                            chosen = soundUriString?.let { android.net.Uri.parse(it) },
+                            default = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM),
+                            onFailure = { error ->
+                                Log.w(TAG, "Nie można otworzyć wybranego dźwięku alarmu; używam domyślnego", error)
+                                Diagnostics.record(this@GlucoseSyncService, "PHONE_ALERT_SOUND_FALLBACK",
+                                    "channel=$channelId ${Diagnostics.error(error)}")
+                            }
+                        ) { uri ->
+                            // Also clears the error state left by a sound that could not be opened.
+                            player.reset()
+                            player.setAudioAttributes(android.media.AudioAttributes.Builder()
+                                .setUsage(android.media.AudioAttributes.USAGE_ALARM)
+                                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                            player.setDataSource(this@GlucoseSyncService, uri)
+                            suspendCancellableCoroutine<Unit> { continuation ->
+                                player.setOnErrorListener { _, what, extra ->
+                                    if (continuation.isActive) continuation.resumeWithException(java.io.IOException("Błąd przygotowania alarmu: $what/$extra"))
+                                    true
+                                }
+                                player.setOnPreparedListener { if (continuation.isActive) continuation.resume(Unit) }
+                                player.prepareAsync()
+                            }
+                        }
                         audio.setStreamVolume(android.media.AudioManager.STREAM_ALARM,
                             audio.getStreamMaxVolume(android.media.AudioManager.STREAM_ALARM), 0)
-                        suspendCancellableCoroutine<Unit> { continuation ->
-                            player.setOnErrorListener { _, what, extra ->
-                                if (continuation.isActive) continuation.resumeWithException(java.io.IOException("Błąd przygotowania alarmu: $what/$extra"))
-                                true
-                            }
-                            player.setOnPreparedListener { if (continuation.isActive) continuation.resume(Unit) }
-                            player.prepareAsync()
-                        }
                         var volume = volumeFor(settings)
                         val plays = AlarmSoundLoop.play(
                             repeat = repeat,
@@ -1386,6 +1416,7 @@ class GlucoseSyncService : Service() {
                 throw error
             } catch (error: Exception) {
                 Log.e(TAG, "Nie udało się odtworzyć dźwięku alarmu", error)
+                Diagnostics.record(this@GlucoseSyncService, "PHONE_ALERT_SOUND_FAILED", "channel=$channelId ${Diagnostics.error(error)}")
             } finally {
                 val held = wakeLock.isHeld
                 if (held) wakeLock.release()

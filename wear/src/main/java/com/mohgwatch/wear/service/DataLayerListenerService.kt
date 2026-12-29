@@ -274,12 +274,13 @@ class DataLayerListenerService : WearableListenerService() {
                 Log.e(TAG, "Błąd odczytu ustawień; alert użyje domyślnych wibracji", e)
                 UserSettings()
             }
-            if (measurementTimestamp != null &&
-                !WatchStaleDataPolicy.isFresh(measurementTimestamp, System.currentTimeMillis(), wearSettings.staleAfterMillis)) return@launch
             val waveform = TrendHaptics.waveformForAlert(wearSettings, type,
                 requestedPattern?.let { TrendVibrationPattern.fromName(it) }) ?: return@launch
             if (TrendHaptics.isAlertEnabled(wearSettings, type)) {
                 val effect = android.os.VibrationEffect.createWaveform(waveform.timings, waveform.amplitudes, -1)
+                val latest = WatchGlucoseNotifications.latestReading(this@DataLayerListenerService)
+                if (!WatchGlucoseNotificationPolicy.shouldVibrate(type, measurementTimestamp, latest, wearSettings,
+                        System.currentTimeMillis())) return@launch
                 val vibrated = glucoseAlertNotifications.applyIfCurrent(notificationToken) {
                     val now = android.os.SystemClock.elapsedRealtime()
                     if (type == "LOW" || type == "HIGH") {

@@ -88,4 +88,38 @@ class AlarmSoundLoopTest {
         val (plays, _) = run(SoundRepeat(SoundRepeat.DURATION, seconds = 60), 0L)
         assertEquals(1, plays)
     }
+
+    @Test fun `sound that cannot be opened is replaced by the default alarm`() = runTest {
+        val opened = mutableListOf<String>()
+        val failures = mutableListOf<Exception>()
+        AlarmSoundLoop.open("deleted", "default", { failures += it }) {
+            opened += it
+            if (it == "deleted") throw java.io.FileNotFoundException()
+        }
+        assertEquals(listOf("deleted", "default"), opened)
+        assertEquals(1, failures.size)
+    }
+
+    @Test fun `sound that never finishes opening is replaced by the default alarm`() = runTest {
+        val opened = mutableListOf<String>()
+        val failures = mutableListOf<Exception>()
+        AlarmSoundLoop.open("hanging", "default", { failures += it }) {
+            opened += it
+            if (it == "hanging") delay(60 * 60_000L)
+        }
+        assertEquals(listOf("hanging", "default"), opened)
+        assertEquals(1, failures.size)
+        assertTrue(testScheduler.currentTime <= 10_000L)
+    }
+
+    @Test fun `working sound is opened once and stopping the alarm never starts the default`() = runTest {
+        val opened = mutableListOf<String>()
+        AlarmSoundLoop.open("chosen", "default", { fail() }) { opened += it }
+        AlarmSoundLoop.open(null, "default", { fail() }) { opened += it }
+        val job = launch { AlarmSoundLoop.open("stopped", "default", { fail() }) { opened += it; delay(2_000L) } }
+        advanceTimeBy(1_000L)
+        job.cancel()
+        job.join()
+        assertEquals(listOf("chosen", "default", "stopped"), opened)
+    }
 }

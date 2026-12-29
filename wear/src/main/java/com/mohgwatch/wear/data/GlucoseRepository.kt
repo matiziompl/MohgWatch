@@ -2,6 +2,7 @@ package com.mohgwatch.wear.data
 
 import android.content.Context
 import androidx.room.withTransaction
+import com.mohgwatch.core.model.GlucoseHistoryPolicy
 import com.mohgwatch.core.model.GlucoseReading
 import com.mohgwatch.wear.data.db.GlucoseDatabase
 import com.mohgwatch.wear.data.db.GlucoseReadingEntity
@@ -19,7 +20,6 @@ class GlucoseRepository(context: Context) {
 
     companion object {
         private const val TWELVE_HOURS_MS = 12 * 60 * 60 * 1000L
-        private const val TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000L
     }
 
     /** Obserwuj najnowszy odczyt (Flow) */
@@ -44,14 +44,12 @@ class GlucoseRepository(context: Context) {
     /** Zapisz listę odczytów (historia); [replaceAll] usuwa dane poprzedniego źródła lub konta. */
     suspend fun insertReadings(readings: List<GlucoseReading>, replaceAll: Boolean = false) {
         val now = System.currentTimeMillis()
-        val since = now - TWENTY_FOUR_HOURS_MS
-        val retained = readings.filter { it.timestamp in since..now }
-            .distinctBy { it.timestamp }
+        val retained = GlucoseHistoryPolicy.merge(emptyList(), readings, now)
             .map { GlucoseReadingEntity.fromGlucoseReading(it) }
         database.withTransaction {
             if (replaceAll) dao.deleteAll()
             dao.insertAll(retained)
-            dao.deleteOlderThan(since)
+            dao.deleteOlderThan(now - GlucoseHistoryPolicy.RETENTION_MILLIS)
         }
     }
 

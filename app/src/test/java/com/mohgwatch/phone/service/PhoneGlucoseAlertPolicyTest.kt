@@ -16,7 +16,7 @@ class PhoneGlucoseAlertPolicyTest {
 
     @Test fun `old future normal and absent readings never play a glucose alarm`() {
         assertNull(PhoneGlucoseAlertPolicy.hazard(reading(timestamp = now - 10 * 60_000L), now, 70f, 180f))
-        assertNull(PhoneGlucoseAlertPolicy.hazard(reading(timestamp = now + 1L), now, 70f, 180f))
+        assertNull(PhoneGlucoseAlertPolicy.hazard(reading(timestamp = now + 30_001L), now, 70f, 180f))
         assertNull(PhoneGlucoseAlertPolicy.hazard(reading(100f), now, 70f, 180f))
         assertNull(PhoneGlucoseAlertPolicy.hazard(null, now, 70f, 180f))
     }
@@ -87,5 +87,20 @@ class PhoneGlucoseAlertPolicyTest {
             confirmedByWatch = true))
         assertTrue(PhoneGlucoseAlertPolicy.shouldPlaySound(settings, null, null, true, true, now - 1L, now,
             confirmedByWatch = false))
+    }
+
+    @Test fun `missing data alarm waits for the configured limit`() {
+        val limit = 10 * 60_000L
+        fun wait(reason: DisconnectReason, latest: Long?, since: Long = now) =
+            PhoneGlucoseAlertPolicy.missingDataAlarmDelay(reason, latest, since, now, limit)
+        for (reason in DisconnectReason.entries - DisconnectReason.AUTH_ERROR) {
+            assertEquals(limit - 60_000L, wait(reason, now - 60_000L))
+            assertEquals(0L, wait(reason, now - limit))
+            assertEquals(0L, wait(reason, now - 5 * limit))
+            assertEquals(limit, wait(reason, null))
+            assertEquals(0L, wait(reason, null, since = now - limit))
+        }
+        assertEquals(0L, wait(DisconnectReason.AUTH_ERROR, now - 60_000L))
+        assertEquals(0L, wait(DisconnectReason.AUTH_ERROR, null))
     }
 }

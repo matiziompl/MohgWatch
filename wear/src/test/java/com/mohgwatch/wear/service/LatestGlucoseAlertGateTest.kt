@@ -51,7 +51,7 @@ class LatestGlucoseAlertGateTest {
     @Test fun expiredOrFutureMeasurementAndExpiredDeliveryAreIgnored() {
         val gate = LatestGlucoseAlertGate()
         assertNull(gate.begin("LOW", 999_000L, 400_000L, 1_000_000L))
-        assertNull(gate.begin("HIGH", 999_000L, 1_000_001L, 1_000_000L))
+        assertNull(gate.begin("HIGH", 999_000L, 1_030_001L, 1_000_000L))
         assertNull(gate.begin("LOW", 400_000L, 999_000L, 1_000_000L))
         assertNotNull(gate.begin("HIGH", 999_999L, 999_000L, 1_000_000L))
     }
@@ -61,12 +61,12 @@ class LatestGlucoseAlertGateTest {
         assertNotNull(gate.begin("LOW", 1_000_500L, 999_000L, 1_000_000L))
     }
 
-    @Test fun envelopeClockSkewIsBoundedAndDoesNotRelaxMeasurementFreshness() {
+    @Test fun clockSkewIsBoundedForTheEnvelopeAndTheMeasurement() {
         val gate = LatestGlucoseAlertGate()
         val low = gate.begin("LOW", 999_000L, 998_000L, 1_000_000L)!!
         assertNull(gate.begin("HIGH", 1_030_001L, 999_000L, 1_000_000L))
         assertTrue(gate.applyIfCurrent(low) {})
-        assertNull(gate.begin("HIGH", 1_030_000L, 1_000_001L, 1_000_000L))
+        assertNull(gate.begin("HIGH", 1_030_000L, 1_030_001L, 1_000_000L))
         assertNull(gate.begin("HIGH", 1_030_000L, 400_000L, 1_000_000L))
         assertNotNull(gate.begin("HIGH", 1_030_000L, 999_000L, 1_000_000L))
         assertFalse(gate.applyIfCurrent(low) {})
@@ -110,5 +110,9 @@ class LatestGlucoseAlertGateTest {
         assertNull(restarted.begin("LOW", 999_001L, 998_000L, 1_000_001L))
         assertNull(restarted.begin("LOW", 999_002L, 997_999L, 1_000_001L))
         assertNotNull(restarted.begin("HIGH", 1_000_001L, 999_999L, 1_000_001L))
+    }
+
+    @Test fun alarmReachesAWatchWhoseClockIsUpToThirtySecondsBehind() {
+        assertNotNull(LatestGlucoseAlertGate().begin("LOW", 1_030_000L, 1_030_000L, 1_000_000L))
     }
 }
