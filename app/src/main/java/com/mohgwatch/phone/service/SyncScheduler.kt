@@ -133,13 +133,6 @@ object SyncScheduler {
         installed = null
         val manager = context.getSystemService(AlarmManager::class.java)
         alarmIntent(context, flags = PendingIntent.FLAG_NO_CREATE)?.let { manager?.cancel(it); it.cancel() }
-        val legacy = Intent(context, GlucoseSyncService::class.java).setAction(GlucoseSyncService.ACTION_ALARM_WAKEUP)
-        val flags = PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
-        listOf(PendingIntent.getService(context, 0, legacy, flags),
-            PendingIntent.getForegroundService(context, 0, legacy, flags)).filterNotNull().forEach {
-            manager?.cancel(it)
-            it.cancel()
-        }
         Diagnostics.record(context, "SCHEDULER_DISABLED", "epoch=${cancelled.epoch}")
         true
     }

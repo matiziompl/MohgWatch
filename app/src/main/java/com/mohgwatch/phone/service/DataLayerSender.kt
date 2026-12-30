@@ -29,7 +29,7 @@ class DataLayerSender(private val context: Context, private val cycleId: () -> S
     /**
      * Wysyła najnowszy odczyt glukozy na zegarek; [test] oznacza wartość z symulacji lub Demo.
      */
-    suspend fun sendGlucoseReading(reading: GlucoseReading, test: Boolean = false) {
+    suspend fun sendGlucoseReading(reading: GlucoseReading, test: Boolean = false): Boolean =
         operation("glucose_reading") {
             val request = PutDataMapRequest.create(if (test) DataLayerPaths.TEST_READING else DataLayerPaths.GLUCOSE_DATA).apply {
                 dataMap.putFloat(DataLayerPaths.Keys.GLUCOSE_VALUE, reading.value)
@@ -43,13 +43,13 @@ class DataLayerSender(private val context: Context, private val cycleId: () -> S
 
             dataClient.putDataItem(request).await()
             Log.d(TAG, "Wysłano odczyt glukozy: ${reading.value} ${reading.trendArrow.symbol}")
-        }
-    }
+            true
+        } ?: false
 
     /**
      * Wysyła historię 12h odczytów glukozy na zegarek.
      */
-    suspend fun sendGlucoseHistory(readings: List<GlucoseReading>, sourceKey: String? = null) {
+    suspend fun sendGlucoseHistory(readings: List<GlucoseReading>, sourceKey: String? = null): Boolean =
         operation("glucose_history") {
             val request = PutDataMapRequest.create(DataLayerPaths.GLUCOSE_HISTORY).apply {
                 dataMap.putFloatArray(
@@ -70,8 +70,8 @@ class DataLayerSender(private val context: Context, private val cycleId: () -> S
 
             dataClient.putDataItem(request).await()
             Log.d(TAG, "Wysłano historię: ${readings.size} odczytów")
-        }
-    }
+            true
+        } ?: false
 
     /**
      * Wysyła ustawienia użytkownika na zegarek.
@@ -79,22 +79,7 @@ class DataLayerSender(private val context: Context, private val cycleId: () -> S
     suspend fun sendSettings(settings: UserSettings) {
         operation("settings") {
             val request = PutDataMapRequest.create(DataLayerPaths.SETTINGS).apply {
-                dataMap.putString(DataLayerPaths.Keys.UNIT, settings.unit.name)
-                dataMap.putFloat(DataLayerPaths.Keys.LOW_THRESHOLD, settings.lowThreshold)
-                dataMap.putFloat(DataLayerPaths.Keys.HIGH_THRESHOLD, settings.highThreshold)
-                dataMap.putInt(DataLayerPaths.Keys.POLL_INTERVAL, settings.activePollIntervalMinutes)
-                dataMap.putString(DataLayerPaths.Keys.LANGUAGE, settings.language)
-                dataMap.putString(DataLayerPaths.Keys.WATCH_WRIST_NOTIFY_MODE, settings.watchWristNotifyMode)
-                dataMap.putBoolean(DataLayerPaths.Keys.WATCH_NOTIFY_OUT_OF_RANGE, settings.watchNotifyOutOfRange)
-                dataMap.putBoolean(DataLayerPaths.Keys.NOTIFY_STALE_DATA_WATCH, settings.notifyStaleDataWatch)
-                dataMap.putInt(DataLayerPaths.Keys.STALE_DATA_MINUTES, settings.activeStaleDataMinutes)
-                dataMap.putBoolean(DataLayerPaths.Keys.NOTIFY_OUT_OF_RANGE, settings.notifyOutOfRange)
-                dataMap.putBoolean(DataLayerPaths.Keys.ALERT_LOW_HAPTIC_ENABLED, settings.alertLowHapticEnabled)
-                dataMap.putBoolean(DataLayerPaths.Keys.ALERT_HIGH_HAPTIC_ENABLED, settings.alertHighHapticEnabled)
-                dataMap.putBoolean(DataLayerPaths.Keys.TREND_STABLE_ENABLED, settings.trendStableEnabled)
-                dataMap.putString(DataLayerPaths.Keys.TREND_RISING_PATTERN, settings.trendRisingPattern.name)
-                dataMap.putString(DataLayerPaths.Keys.TREND_FALLING_PATTERN, settings.trendFallingPattern.name)
-                dataMap.putString(DataLayerPaths.Keys.TREND_STABLE_PATTERN, settings.trendStablePattern.name)
+                dataMap.putString(DataLayerPaths.Keys.SETTINGS_JSON, settings.toJson())
                 dataMap.putString(DataLayerPaths.Keys.UPDATE_ID, UUID.randomUUID().toString())
             }.asPutDataRequest().setUrgent()
 

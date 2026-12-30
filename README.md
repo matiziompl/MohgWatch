@@ -2,7 +2,7 @@
 
 MohgWatch is an Android phone app with a Wear OS companion for keeping an eye on blood glucose.
 It reads values from **LibreLinkUp** (FreeStyle Libre) or from **xDrip+** running on the same phone,
-and adds its own alarms, watch tile, widgets and an injection log.
+and adds its own alarms, watch tile, widgets and an injection log. The interface is in Polish.
 
 ## Features
 
@@ -37,7 +37,9 @@ Kotlin and Jetpack Compose; modules `app` (phone, minSdk 26), `wear` (Wear OS, m
 
 Login data is encrypted with the Android Keystore. Glucose and injection data are only shared with the
 chosen data source and the paired watch, and written to the automatic export file if you set one up.
+Android may also include the phone's history and settings, but not the login data, in your Google backup.
+The watch app is excluded from backups.
 
 MohgWatch is a personal project, not a medical device. Do not make treatment decisions based on it alone.
 
-Wersja aplikacji: v3.6
+Wersja aplikacji: v3.8

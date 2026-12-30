@@ -30,8 +30,6 @@ import com.mohgwatch.phone.data.SettingsStore
 import com.mohgwatch.phone.ui.navigation.Screen
 import com.mohgwatch.phone.ui.screens.*
 import com.mohgwatch.phone.ui.theme.MohgWatchTheme
-import com.mohgwatch.phone.util.LocalAppLanguage
-import com.mohgwatch.phone.util.tr
 
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -81,21 +79,19 @@ fun MohgWatchAppContent(openExport: Boolean = false, onExportOpened: () -> Unit 
     val loadedSettings by settingsStore.settingsFlow.collectAsState(initial = null)
     val settings = loadedSettings ?: UserSettings()
 
-    CompositionLocalProvider(LocalAppLanguage provides settings.language) {
-        MohgWatchTheme(
-            appTheme = settings.appTheme,
-            themeMode = settings.themeMode,
-            logBackgroundColor = settings.logBackgroundColor,
-            accentTheme = settings.accentTheme
-        ) {
-            val backgroundModifier = com.mohgwatch.phone.ui.theme.LocalAppBackgroundBrush.current?.let { brush ->
-                Modifier.background(brush)
-            } ?: Modifier.background(MaterialTheme.colorScheme.background)
+    MohgWatchTheme(
+        appTheme = settings.appTheme,
+        themeMode = settings.themeMode,
+        logBackgroundColor = settings.logBackgroundColor,
+        accentTheme = settings.accentTheme
+    ) {
+        val backgroundModifier = com.mohgwatch.phone.ui.theme.LocalAppBackgroundBrush.current?.let { brush ->
+            Modifier.background(brush)
+        } ?: Modifier.background(MaterialTheme.colorScheme.background)
 
-            Box(modifier = Modifier.fillMaxSize().then(backgroundModifier)) {
-                // The start screen depends on a setting, so navigation waits for the real values.
-                loadedSettings?.let { MohgWatchNavigation(it.historyTabEnabled, openExport, onExportOpened) }
-            }
+        Box(modifier = Modifier.fillMaxSize().then(backgroundModifier)) {
+            // The start screen depends on a setting, so navigation waits for the real values.
+            loadedSettings?.let { MohgWatchNavigation(it.historyTabEnabled, openExport, onExportOpened) }
         }
     }
 }
@@ -113,10 +109,10 @@ fun MohgWatchNavigation(historyTabEnabled: Boolean = true, openExport: Boolean =
         navController.navigate(screen.route) { launchSingleTop = true }
     }
     val bottomNavItems = listOfNotNull(
-        Triple(Screen.History, Icons.Filled.Home, tr("Główna", "Home")).takeIf { historyTabEnabled },
-        Triple(Screen.Status, Icons.Filled.MonitorHeart, tr("Status", "Status")),
-        Triple(Screen.SettingsNotifications, Icons.Filled.Notifications, tr("Powiadomienia", "Notifications")),
-        Triple(Screen.Settings, Icons.Filled.Settings, tr("Ustawienia", "Settings"))
+        Triple(Screen.History, Icons.Filled.Home, "Główna").takeIf { historyTabEnabled },
+        Triple(Screen.Status, Icons.Filled.MonitorHeart, "Status"),
+        Triple(Screen.SettingsNotifications, Icons.Filled.Notifications, "Powiadomienia"),
+        Triple(Screen.Settings, Icons.Filled.Settings, "Ustawienia")
     )
 
     Scaffold(

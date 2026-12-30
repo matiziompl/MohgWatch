@@ -17,26 +17,22 @@ object SensorLife {
     }
 
     /** "9 dni", then "1 dzień, 5 godzin", then "23 godziny". */
-    fun label(remainingMillis: Long, polish: Boolean): String {
+    fun label(remainingMillis: Long): String {
         val hours = (remainingMillis / HOUR_MS).toInt()
         return when {
-            hours >= 48 -> if (polish) "${hours / 24} dni" else "${hours / 24} days"
-            hours >= 24 -> "${days(1, polish)}, ${hours(hours - 24, polish)}"
-            hours >= 1 -> hours(hours, polish)
-            else -> if (polish) "mniej niż godzina" else "less than an hour"
+            hours >= 48 -> "${hours / 24} dni"
+            hours >= 24 -> "${days(1)}, ${hours(hours - 24)}"
+            hours >= 1 -> hours(hours)
+            else -> "mniej niż godzina"
         }
     }
 
     /** Lifetime setting, e.g. "10 dni, 12 godzin". */
-    fun durationLabel(totalHours: Int, polish: Boolean): String = "${days(totalHours / 24, polish)}, ${hours(totalHours % 24, polish)}"
+    fun durationLabel(totalHours: Int): String = "${days(totalHours / 24)}, ${hours(totalHours % 24)}"
 
-    private fun days(n: Int, polish: Boolean) = when {
-        polish -> if (n == 1) "1 dzień" else "$n dni"
-        else -> if (n == 1) "1 day" else "$n days"
-    }
+    private fun days(n: Int) = if (n == 1) "1 dzień" else "$n dni"
 
-    private fun hours(n: Int, polish: Boolean) = when {
-        !polish -> if (n == 1) "1 hour" else "$n hours"
+    private fun hours(n: Int) = when {
         n == 1 -> "1 godzina"
         n % 10 in 2..4 && n % 100 !in 12..14 -> "$n godziny"
         else -> "$n godzin"

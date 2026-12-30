@@ -85,7 +85,7 @@ class GlucoseWidgetStateTest {
     @Test fun `every glucose widget redraws an open session when the reading becomes outdated`() = runBlocking {
         val now = System.currentTimeMillis()
         SettingsStore(context).update { UserSettings(staleDataMinutes = 10) }
-        val widgets = listOf(MohgWatchWidget(), CompactBarWidget(), CombinedWidget(), DashboardWidget(), GlucoseDoseSitesWidget())
+        val widgets = listOf(MohgWatchWidget(), CompactBarWidget(), DashboardWidget(), GlucoseDoseSitesWidget())
         for (widget in widgets) {
             val name = widget.javaClass.simpleName
             GlucoseSyncState.latestReading.value = reading.copy(timestamp = now)

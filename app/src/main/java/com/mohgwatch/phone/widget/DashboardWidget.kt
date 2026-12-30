@@ -12,14 +12,10 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.*
 import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextStyle
-import com.mohgwatch.core.util.GlucoseFormatter
 import com.mohgwatch.core.util.InjectionSiteHelper
 import com.mohgwatch.phone.MainActivity
 
@@ -49,12 +45,7 @@ class DashboardWidget : GlanceAppWidget() {
         val inactiveColor = WidgetThemeHelper.inactiveSlot(settings.widgetBgColor)
         val isHorizontal = size.width >= 200.dp && size.height < 170.dp
 
-        val dosesText = listOfNotNull(
-            settings.doseBreakfast.takeIf { it.isNotBlank() }?.let { "Ś:$it" },
-            settings.doseLunch.takeIf { it.isNotBlank() }?.let { "O:$it" },
-            settings.doseDinner.takeIf { it.isNotBlank() }?.let { "K:$it" },
-            settings.doseNight.takeIf { it.isNotBlank() }?.let { "B:$it" }
-        ).joinToString(" ")
+        val doses = dosesText(settings)
 
         Column(
             modifier = GlanceModifier
@@ -78,39 +69,15 @@ class DashboardWidget : GlanceAppWidget() {
                         modifier = GlanceModifier.defaultWeight()
                     ) {
                         if (reading != null) {
-                            val gluColor = WidgetThemeHelper.glucoseColor(state.freshReading, settings)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = GlucoseFormatter.format(reading.value, settings.unit),
-                                    style = TextStyle(color = gluColor, fontSize = 34.sp, fontWeight = FontWeight.Bold)
-                                )
-                                Spacer(modifier = GlanceModifier.width(8.dp))
-                                Text(
-                                    text = reading.trendArrow.symbol,
-                                    style = TextStyle(color = primaryColor, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                                )
-                            }
+                            GlucoseLine(state, reading, primaryColor, 34.sp, 28.sp)
                             Spacer(modifier = GlanceModifier.height(2.dp))
-                            Text(
-                                text = state.timeText,
-                                style = TextStyle(color = primaryColor, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                            )
-                            if (dosesText.isNotBlank()) {
-                                Spacer(modifier = GlanceModifier.height(2.dp))
-                                Text(
-                                    text = dosesText,
-                                    style = TextStyle(color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Normal)
-                                )
-                            }
+                            WidgetText(state.timeText, primaryColor, 11.sp, FontWeight.Medium)
                         } else {
-                            Text(text = "Brak danych", style = TextStyle(color = primaryColor, fontSize = 12.sp))
-                            if (dosesText.isNotBlank()) {
-                                Spacer(modifier = GlanceModifier.height(2.dp))
-                                Text(
-                                    text = dosesText,
-                                    style = TextStyle(color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Normal)
-                                )
-                            }
+                            WidgetText("Brak danych", primaryColor, 12.sp)
+                        }
+                        if (doses.isNotBlank()) {
+                            Spacer(modifier = GlanceModifier.height(2.dp))
+                            WidgetText(doses, primaryColor, 10.sp, FontWeight.Normal)
                         }
                     }
 
@@ -120,7 +87,7 @@ class DashboardWidget : GlanceAppWidget() {
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = GlanceModifier.defaultWeight()
                     ) {
-                        SitesGrid(todayIndex, primaryColor, inactiveColor, boxSize = 22.dp)
+                        SitesGrid(todayIndex, primaryColor, inactiveColor, 22.dp, corner = 5.dp, gap = 3.dp, rowPadding = 1.5.dp)
                     }
                 }
             } else {
@@ -136,76 +103,22 @@ class DashboardWidget : GlanceAppWidget() {
                     modifier = GlanceModifier.fillMaxWidth().defaultWeight()
                 ) {
                     if (reading != null) {
-                        val gluColor = WidgetThemeHelper.glucoseColor(state.freshReading, settings)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = GlucoseFormatter.format(reading.value, settings.unit),
-                                style = TextStyle(color = gluColor, fontSize = fontSize, fontWeight = FontWeight.Bold)
-                            )
-                            Spacer(modifier = GlanceModifier.width(8.dp))
-                            Text(
-                                text = reading.trendArrow.symbol,
-                                style = TextStyle(color = primaryColor, fontSize = arrowSize, fontWeight = FontWeight.Bold)
-                            )
-                        }
-                        Text(
-                            text = state.timeText,
-                            style = TextStyle(color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Medium)
-                        )
+                        GlucoseLine(state, reading, primaryColor, fontSize, arrowSize)
+                        WidgetText(state.timeText, primaryColor, 10.sp, FontWeight.Medium)
                     } else {
-                        Text(text = "Brak danych", style = TextStyle(color = primaryColor, fontSize = 12.sp))
+                        WidgetText("Brak danych", primaryColor, 12.sp)
                     }
                 }
 
-                if (dosesText.isNotBlank()) {
+                if (doses.isNotBlank()) {
                     Spacer(modifier = GlanceModifier.height(2.dp))
-                    Text(
-                        text = dosesText,
-                        style = TextStyle(color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Normal)
-                    )
+                    WidgetText(doses, primaryColor, 10.sp, FontWeight.Normal)
                 }
 
                 // Dół: Siatka 6 wkłuć (lekko obniżona, dopasowana bez obcinania)
                 Spacer(modifier = GlanceModifier.height(4.dp))
-                SitesGrid(todayIndex, primaryColor, inactiveColor, boxSize = boxSize)
+                SitesGrid(todayIndex, primaryColor, inactiveColor, boxSize, corner = 5.dp, gap = 3.dp, rowPadding = 1.5.dp)
                 Spacer(modifier = GlanceModifier.height(2.dp))
-            }
-        }
-    }
-
-    @Composable
-    private fun SitesGrid(
-        todayIndex: Int,
-        activeColor: androidx.glance.unit.ColorProvider,
-        inactiveColor: androidx.glance.unit.ColorProvider,
-        boxSize: androidx.compose.ui.unit.Dp
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            for (row in InjectionSiteHelper.GRID_SLOTS) {
-                Row(
-                    modifier = GlanceModifier.padding(vertical = 1.5.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val slot0 = row[0]
-                    val slot1 = row[1]
-                    Spacer(
-                        modifier = GlanceModifier
-                            .size(boxSize)
-                            .cornerRadius(5.dp)
-                            .background(if (slot0 == todayIndex) activeColor else inactiveColor)
-                    )
-                    Spacer(modifier = GlanceModifier.width(3.dp))
-                    Spacer(
-                        modifier = GlanceModifier
-                            .size(boxSize)
-                            .cornerRadius(5.dp)
-                            .background(if (slot1 == todayIndex) activeColor else inactiveColor)
-                    )
-                }
             }
         }
     }

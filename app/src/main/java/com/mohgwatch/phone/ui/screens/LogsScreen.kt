@@ -5,7 +5,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,14 +27,10 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.core.content.FileProvider
 import com.mohgwatch.core.model.DisconnectLog
-import com.mohgwatch.core.model.LogBgColor
-import com.mohgwatch.core.model.ThemeMode
 import com.mohgwatch.phone.data.LogsStore
-import com.mohgwatch.phone.data.SettingsStore
 import com.mohgwatch.phone.data.Diagnostics
 import com.mohgwatch.phone.data.DiagnosticCategory
 import com.mohgwatch.phone.data.DiagnosticFilter
-import com.mohgwatch.phone.util.tr
 import com.mohgwatch.phone.ui.components.SettingsCard
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -56,9 +51,7 @@ import java.util.Locale
 fun LogsScreen(onBack: () -> Unit = {}) {
     val context = LocalContext.current
     val logsStore = remember { LogsStore(context) }
-    val settingsStore = remember { SettingsStore(context) }
     val logs by logsStore.logsFlow.collectAsState(initial = emptyList())
-    val settings by settingsStore.settingsFlow.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
     var reportHours by rememberSaveable { mutableIntStateOf(24) }
     var reportCategory by rememberSaveable { mutableStateOf(DiagnosticCategory.ALL) }
@@ -72,22 +65,18 @@ fun LogsScreen(onBack: () -> Unit = {}) {
     var preparingReport by remember { mutableStateOf(false) }
     var reportStatus by remember { mutableStateOf<String?>(null) }
     val categoryLabels = mapOf(
-        DiagnosticCategory.ALL to tr("Wszystkie", "All"),
-        DiagnosticCategory.SYNC to tr("Synchronizacja", "Synchronization"),
-        DiagnosticCategory.NETWORK to tr("Sieć", "Network"),
+        DiagnosticCategory.ALL to "Wszystkie",
+        DiagnosticCategory.SYNC to "Synchronizacja",
+        DiagnosticCategory.NETWORK to "Sieć",
         DiagnosticCategory.API to "API"
     )
-    val invalidRange = tr("Nieprawidłowy zakres dat. Użyj ISO z przesunięciem strefy lub yyyy-MM-dd HH:mm. Początek nie może być późniejszy niż koniec.",
-        "Invalid date range. Use ISO with a time zone offset or yyyy-MM-dd HH:mm. The start must not be later than the end.")
-    val preparingExport = tr("Przygotowuję pełne logi…", "Preparing full logs…")
-    val preparingSummary = tr("Przygotowuję raport…", "Preparing report…")
-    val exportTitle = tr("Eksportuj pełne logi", "Export full logs")
-    val exportReady = tr("Przygotowano logi dla wybranego zakresu i filtrów. Faktyczny zakres i ewentualne braki opisano w pliku.",
-        "Logs are ready for the selected range and filters. The file describes actual coverage and any gaps.")
-    val reportReady = tr("Skopiowano raport dla wybranego zakresu i filtrów. Wklej go do rozmowy.",
-        "The report for the selected range and filters was copied. Paste it into the conversation.")
-    val reportFailed = tr("Nie udało się przygotować lub udostępnić raportu. Spróbuj ponownie; możesz też wybrać krótszy okres.",
-        "The report could not be prepared or shared. Try again or select a shorter period.")
+    val invalidRange = "Nieprawidłowy zakres dat. Użyj ISO z przesunięciem strefy lub yyyy-MM-dd HH:mm. Początek nie może być późniejszy niż koniec."
+    val preparingExport = "Przygotowuję pełne logi…"
+    val preparingSummary = "Przygotowuję raport…"
+    val exportTitle = "Eksportuj pełne logi"
+    val exportReady = "Przygotowano logi dla wybranego zakresu i filtrów. Faktyczny zakres i ewentualne braki opisano w pliku."
+    val reportReady = "Skopiowano raport dla wybranego zakresu i filtrów. Wklej go do rozmowy."
+    val reportFailed = "Nie udało się przygotować lub udostępnić raportu. Spróbuj ponownie; możesz też wybrać krótszy okres."
 
     fun prepareReport(exportFull: Boolean) {
         if (preparingReport) return
@@ -133,32 +122,6 @@ fun LogsScreen(onBack: () -> Unit = {}) {
             }
         }
     }
-    
-    val bgColorEnum = settings?.logBackgroundColor ?: LogBgColor.WHITE
-    
-    val isDark = when (settings?.themeMode) {
-        ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
-        else -> isSystemInDarkTheme()
-    }
-    
-    val cardColor = when (bgColorEnum) {
-        LogBgColor.WHITE -> if (isDark) Color(0xFF1E1E1E) else Color.White
-        LogBgColor.GRAY -> if (isDark) Color(0xFF2D2D2D) else Color(0xFFF0F0F0)
-        LogBgColor.ORANGE -> if (isDark) Color(0xFF4A2B11) else Color(0xFFFFF0E0)
-        LogBgColor.LIGHT_BLUE -> if (isDark) Color(0xFF0C2D48) else Color(0xFFE3F2FD)
-        LogBgColor.MONOCHROME -> if (isDark) Color(0xFF121212) else Color(0xFFE0E0E0)
-        LogBgColor.PURPLE -> if (isDark) Color(0xFF301934) else Color(0xFFF3E5F5)
-        LogBgColor.DARK_GREEN -> if (isDark) Color(0xFF0F3119) else Color(0xFFE8F5E9)
-        LogBgColor.CRIMSON -> if (isDark) Color(0xFF3D0014) else Color(0xFFFFB3CA)
-        LogBgColor.VAPOR -> if (isDark) Color(0xFF3D003D) else Color(0xFFFFB3F0)
-        LogBgColor.TIDE -> if (isDark) Color(0xFF00303D) else Color(0xFFB3F4FF)
-        LogBgColor.PULSE -> if (isDark) Color(0xFF1B003D) else Color(0xFFD4B3FF)
-        LogBgColor.ACID -> if (isDark) Color(0xFF263300) else Color(0xFFF0FFB3)
-        LogBgColor.DEFAULT -> MaterialTheme.colorScheme.surfaceVariant
-    }
-    
-    val textColor = if (isDark) Color.White else Color.Black
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
@@ -174,10 +137,9 @@ fun LogsScreen(onBack: () -> Unit = {}) {
         LazyColumn(modifier = Modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp)) {
             item {
                 SettingsCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(tr("Raport diagnostyczny", "Diagnostic report"), style = MaterialTheme.typography.titleMedium)
+                    Text("Raport diagnostyczny", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        tr("Krótki raport zawiera konfigurację, ostatnią awarię i oś zdarzeń. Pełne logi zachowują szczegóły. Wybierz okres obejmujący nocną przerwę.",
-                            "The short report includes configuration, the latest failure and an event timeline. Full logs retain details. Choose a period covering the overnight gap."),
+                        "Krótki raport zawiera konfigurację, ostatnią awarię i oś zdarzeń. Pełne logi zachowują szczegóły. Wybierz okres obejmujący nocną przerwę.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -192,7 +154,7 @@ fun LogsScreen(onBack: () -> Unit = {}) {
                                     reportStatus = null
                                 },
                                 enabled = !preparingReport,
-                                label = { Text(if (hours == 168) tr("7 dni", "7 days") else tr("$hours godz.", "$hours hours")) }
+                                label = { Text(if (hours == 168) "7 dni" else "$hours godz.") }
                             )
                         }
                     }
@@ -200,7 +162,7 @@ fun LogsScreen(onBack: () -> Unit = {}) {
                         OutlinedButton(onClick = { categoryMenuExpanded = true }, enabled = !preparingReport,
                             modifier = Modifier.fillMaxWidth()) {
                             val label = categoryLabels.getValue(reportCategory)
-                            Text(tr("Kategoria: $label", "Category: $label"))
+                            Text("Kategoria: $label")
                         }
                         DropdownMenu(expanded = categoryMenuExpanded, onDismissRequest = { categoryMenuExpanded = false }) {
                             DiagnosticCategory.entries.forEach { category ->
@@ -219,34 +181,33 @@ fun LogsScreen(onBack: () -> Unit = {}) {
                         ),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(tr("Tylko błędy", "Errors only"), modifier = Modifier.weight(1f))
+                        Text("Tylko błędy", modifier = Modifier.weight(1f))
                         Switch(checked = reportErrorsOnly, onCheckedChange = null, enabled = !preparingReport)
                     }
                     TextButton(onClick = { advancedFiltersExpanded = !advancedFiltersExpanded },
                         enabled = !preparingReport, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (advancedFiltersExpanded) tr("Ukryj dodatkowe filtry", "Hide additional filters")
-                            else tr("Dodatkowe filtry i zakres dat", "Additional filters and date range"))
+                        Text(if (advancedFiltersExpanded) "Ukryj dodatkowe filtry"
+                            else "Dodatkowe filtry i zakres dat")
                     }
                     if (!advancedFiltersExpanded && listOf(reportCycleId, reportRunId, reportFrom, reportTo).any(String::isNotBlank)) {
-                        Text(tr("Dodatkowe filtry są aktywne.", "Additional filters are active."),
+                        Text("Dodatkowe filtry są aktywne.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (advancedFiltersExpanded) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(value = reportCycleId, onValueChange = { reportCycleId = it; reportStatus = null },
-                                label = { Text(tr("Identyfikator cyklu (opcjonalnie)", "Cycle ID (optional)")) },
+                                label = { Text("Identyfikator cyklu (opcjonalnie)") },
                                 enabled = !preparingReport, singleLine = true, modifier = Modifier.fillMaxWidth())
                             OutlinedTextField(value = reportRunId, onValueChange = { reportRunId = it; reportStatus = null },
-                                label = { Text(tr("Identyfikator pomiaru (opcjonalnie)", "Run ID (optional)")) },
+                                label = { Text("Identyfikator pomiaru (opcjonalnie)") },
                                 enabled = !preparingReport, singleLine = true, modifier = Modifier.fillMaxWidth())
-                            Text(tr("Daty: ISO z przesunięciem strefy (np. 2026-10-25T08:00+01:00) lub yyyy-MM-dd HH:mm w bieżącej strefie. Puste pola korzystają z wybranego okresu do chwili naciśnięcia przycisku.",
-                                "Dates: ISO with a time zone offset (e.g. 2026-10-25T08:00+01:00) or yyyy-MM-dd HH:mm in the current zone. Blank fields use the selected period ending when you tap the button."),
+                            Text("Daty: ISO z przesunięciem strefy (np. 2026-10-25T08:00+01:00) lub yyyy-MM-dd HH:mm w bieżącej strefie. Puste pola korzystają z wybranego okresu do chwili naciśnięcia przycisku.",
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             OutlinedTextField(value = reportFrom, onValueChange = { reportFrom = it; reportStatus = null },
-                                label = { Text(tr("Od (opcjonalnie)", "From (optional)")) },
+                                label = { Text("Od (opcjonalnie)") },
                                 enabled = !preparingReport, singleLine = true, modifier = Modifier.fillMaxWidth())
                             OutlinedTextField(value = reportTo, onValueChange = { reportTo = it; reportStatus = null },
-                                label = { Text(tr("Do (opcjonalnie)", "To (optional)")) },
+                                label = { Text("Do (opcjonalnie)") },
                                 enabled = !preparingReport, singleLine = true, modifier = Modifier.fillMaxWidth())
                         }
                     }
@@ -254,15 +215,14 @@ fun LogsScreen(onBack: () -> Unit = {}) {
                         onClick = { prepareReport(exportFull = false) },
                         enabled = !preparingReport,
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text(tr("Kopiuj raport diagnostyczny", "Copy diagnostic report")) }
+                    ) { Text("Kopiuj raport diagnostyczny") }
                     OutlinedButton(
                         onClick = { prepareReport(exportFull = true) },
                         enabled = !preparingReport,
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(exportTitle) }
                     Text(
-                        tr("Logi przetrwają restart procesu. Retencja: do 7 dni i 8 MiB. Raport podaje faktyczny zakres i ewentualne obcięcie; luka w logach sama nie dowodzi zabicia procesu.",
-                            "Logs survive process restarts. Retention: up to 7 days and 8 MiB. The report states actual coverage and any truncation; a log gap alone does not prove the process was killed."),
+                        "Logi przetrwają restart procesu. Retencja: do 7 dni i 8 MiB. Raport podaje faktyczny zakres i ewentualne obcięcie; luka w logach sama nie dowodzi zabicia procesu.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -286,7 +246,7 @@ fun LogsScreen(onBack: () -> Unit = {}) {
                 }
             } else {
                 items(logs.reversed()) { log ->
-                    LogCard(log = log, backgroundColor = cardColor, textColor = textColor)
+                    LogCard(log)
                     Spacer(modifier = Modifier.height(8.dp))
                 }
             }
@@ -344,14 +304,14 @@ internal fun parseDiagnosticReportRange(
 }
 
 @Composable
-fun LogCard(log: DisconnectLog, backgroundColor: Color, textColor: Color) {
+fun LogCard(log: DisconnectLog) {
     val sdf = SimpleDateFormat("dd.MM HH:mm", Locale.getDefault())
     val startStr = sdf.format(Date(log.disconnectTime))
     val endStr = log.reconnectTime?.let { sdf.format(Date(it)) } ?: "Trwa..."
     
     Card(
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = backgroundColor),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -365,15 +325,15 @@ fun LogCard(log: DisconnectLog, backgroundColor: Color, textColor: Color) {
             }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = "Od: $startStr", color = textColor, style = MaterialTheme.typography.bodyMedium)
+                Text(text = "Od: $startStr", style = MaterialTheme.typography.bodyMedium)
                 Spacer(modifier = Modifier.height(2.dp))
-                Text(text = "Do: $endStr", color = textColor, style = MaterialTheme.typography.bodyMedium)
+                Text(text = "Do: $endStr", style = MaterialTheme.typography.bodyMedium)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(text = log.reason.label, color = textColor, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
-                log.source?.let { Text(text = it.displayName, color = textColor, style = MaterialTheme.typography.bodySmall) }
+                Text(text = log.reason.label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                log.source?.let { Text(text = it.displayName, style = MaterialTheme.typography.bodySmall) }
                 if (log.reconnectTime != null) {
-                    Text(text = "${log.getDurationMinutes()} min", color = textColor, style = MaterialTheme.typography.bodySmall)
+                    Text(text = "${log.getDurationMinutes()} min", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }

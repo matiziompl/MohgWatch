@@ -12,28 +12,26 @@ import androidx.compose.ui.unit.dp
 import com.mohgwatch.core.api.XDrip
 import com.mohgwatch.core.api.XDripWebService
 import com.mohgwatch.phone.data.XDripStatusStore
-import com.mohgwatch.phone.util.tr
 import kotlinx.coroutines.launch
 
 /** xDrip+ settings MohgWatch relies on; shown instead of login fields. */
 @Composable
 fun XDripInstructions() {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(tr("Ustawienia w xDrip+", "Settings in xDrip+"), style = MaterialTheme.typography.titleSmall)
+        Text("Ustawienia w xDrip+", style = MaterialTheme.typography.titleSmall)
         Text(
-            tr("Ustawienia → Ustawienia między aplikacjami (Inter-app settings):", "Settings → Inter-app settings:"),
+            "Ustawienia → Ustawienia między aplikacjami (Inter-app settings):",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         listOf(
-            tr("„Broadcast locally” — włączone", "“Broadcast locally” — on"),
-            tr("„Compatible Broadcast” — włączone", "“Compatible Broadcast” — on"),
-            tr("„Identify receiver” — com.mohgwatch", "“Identify receiver” — com.mohgwatch"),
-            tr("„xDrip Web Service” — włączone", "“xDrip Web Service” — on"),
-            tr("„Open Web Service” — wyłączone", "“Open Web Service” — off")
+            "„Broadcast locally” — włączone",
+            "„Compatible Broadcast” — włączone",
+            "„Identify receiver” — com.mohgwatch",
+            "„xDrip Web Service” — włączone",
+            "„Open Web Service” — wyłączone"
         ).forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
         Text(
-            tr("Każdy odczyt z broadcastu MohgWatch potwierdza w lokalnym Web Service xDrip+ (127.0.0.1). Bez Web Service odczyty nie są przyjmowane. Alarmy w xDrip+ wyłącz, żeby się nie dublowały.",
-                "MohgWatch confirms every broadcast reading in the local xDrip+ Web Service (127.0.0.1). Without the Web Service readings are not accepted. Turn off xDrip+ alarms to avoid duplicates."),
+            "Każdy odczyt z broadcastu MohgWatch potwierdza w lokalnym Web Service xDrip+ (127.0.0.1). Bez Web Service odczyty nie są przyjmowane. Alarmy w xDrip+ wyłącz, żeby się nie dublowały.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
@@ -46,26 +44,26 @@ fun XDripStatusPanel() {
     val scope = rememberCoroutineScope()
     val status by remember(context) { XDripStatusStore.observe(context) }.collectAsState(initial = XDripStatusStore.Status())
     var checking by remember { mutableStateOf(false) }
-    val never = tr("nigdy", "never")
+    val never = "nigdy"
     fun time(millis: Long) = if (millis <= 0L) never
         else java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(millis))
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(tr("Stan odbioru", "Receiver status"), style = MaterialTheme.typography.titleSmall)
-        StatusLine(tr("Ostatni broadcast", "Last broadcast"), time(status.lastBroadcastAt))
-        status.lastOutcome?.let { StatusLine(tr("Wynik", "Outcome"), outcomeLabel(it)) }
-        StatusLine(tr("Nadawca", "Sender"), when (status.lastSenderCheck) {
+        Text("Stan odbioru", style = MaterialTheme.typography.titleSmall)
+        StatusLine("Ostatni broadcast", time(status.lastBroadcastAt))
+        status.lastOutcome?.let { StatusLine("Wynik", outcomeLabel(it)) }
+        StatusLine("Nadawca", when (status.lastSenderCheck) {
             null -> "—"
-            XDrip.SenderCheck.VERIFIED -> "${status.lastSender} (${tr("potwierdzony przez Androida", "verified by Android")})"
-            XDrip.SenderCheck.UNKNOWN -> tr("Android nie podał nadawcy — potwierdzanie przez Web Service", "Android did not share the sender — confirmed via Web Service")
+            XDrip.SenderCheck.VERIFIED -> "${status.lastSender} (potwierdzony przez Androida)"
+            XDrip.SenderCheck.UNKNOWN -> "Android nie podał nadawcy — potwierdzanie przez Web Service"
             XDrip.SenderCheck.FOREIGN -> status.lastSender ?: "—"
         })
-        StatusLine(tr("Ostatnie potwierdzenie", "Last confirmation"), time(status.lastConfirmedAt))
-        StatusLine(tr("Odrzucone broadcasty", "Rejected broadcasts"), status.rejectedCount.toString())
+        StatusLine("Ostatnie potwierdzenie", time(status.lastConfirmedAt))
+        StatusLine("Odrzucone broadcasty", status.rejectedCount.toString())
         StatusLine("Web Service", when (status.webServiceAvailable) {
-            null -> tr("nie sprawdzono", "not checked")
-            true -> tr("dostępny", "available") + " (${time(status.webServiceCheckedAt)})"
-            false -> tr("niedostępny", "unavailable") + " (${time(status.webServiceCheckedAt)})"
+            null -> "nie sprawdzono"
+            true -> "dostępny (${time(status.webServiceCheckedAt)})"
+            false -> "niedostępny (${time(status.webServiceCheckedAt)})"
         })
         OutlinedButton(
             enabled = !checking,
@@ -78,19 +76,19 @@ fun XDripStatusPanel() {
                 }
             },
             modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }
-        ) { Text(if (checking) tr("Sprawdzam…", "Checking…") else tr("Sprawdź Web Service", "Check Web Service")) }
+        ) { Text(if (checking) "Sprawdzam…" else "Sprawdź Web Service") }
     }
 }
 
 @Composable
 private fun outcomeLabel(reason: String): String = when (reason) {
-    "accepted" -> tr("przyjęty, potwierdzany w Web Service", "accepted, being confirmed in the Web Service")
-    "source_inactive" -> tr("pominięty: aktywne źródło to nie xDrip+", "skipped: xDrip+ is not the active source")
-    "sync_disabled" -> tr("pominięty: synchronizacja jest wyłączona", "skipped: sync is turned off")
-    "foreign_sender" -> tr("odrzucony: wysłała go inna aplikacja", "rejected: sent by another app")
-    "settings_error" -> tr("błąd odczytu ustawień (szczegóły w logach)", "settings could not be read (see logs)")
-    "timeout", "receiver_error" -> tr("błąd odbiornika (szczegóły w logach)", "receiver error (see logs)")
-    else -> tr("odrzucony: niepoprawne dane ($reason)", "rejected: invalid data ($reason)")
+    "accepted" -> "przyjęty, potwierdzany w Web Service"
+    "source_inactive" -> "pominięty: aktywne źródło to nie xDrip+"
+    "sync_disabled" -> "pominięty: synchronizacja jest wyłączona"
+    "foreign_sender" -> "odrzucony: wysłała go inna aplikacja"
+    "settings_error" -> "błąd odczytu ustawień (szczegóły w logach)"
+    "timeout", "receiver_error" -> "błąd odbiornika (szczegóły w logach)"
+    else -> "odrzucony: niepoprawne dane ($reason)"
 }
 
 @Composable

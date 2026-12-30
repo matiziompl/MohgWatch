@@ -13,7 +13,6 @@ import com.mohgwatch.core.api.XDrip
 import com.mohgwatch.core.api.XDripWebService
 import com.mohgwatch.core.api.fetchWithSessionRecovery
 import com.mohgwatch.core.model.*
-import com.mohgwatch.core.model.GlucoseReading
 import com.mohgwatch.core.util.GlucoseFormatter
 import com.mohgwatch.phone.MainActivity
 import com.mohgwatch.phone.R
@@ -25,8 +24,6 @@ import com.mohgwatch.phone.data.Diagnostics
 import com.mohgwatch.phone.data.NetworkObservationPolicy
 import com.mohgwatch.phone.data.XDripStatusStore
 import android.os.SystemClock
-import com.mohgwatch.phone.service.DataLayerSender
-import com.mohgwatch.phone.util.trStr
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.combine
@@ -34,8 +31,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 /**
  * Foreground Service pobierający odczyty z wybranego źródła (LibreLinkUp lub xDrip+)
@@ -54,9 +49,7 @@ class GlucoseSyncService : Service() {
         const val ALERT_DISCONNECT_CHANNEL_ID = "mohgwatch_alert_disconnect"
         const val NOTIFICATION_ID = 1001
         const val ACTION_LOGOUT = "com.mohgwatch.LOGOUT"
-        const val ACTION_TEST_ALERT_LOW = "com.mohgwatch.TEST_ALERT_LOW"
-        const val ACTION_TEST_ALERT_HIGH = "com.mohgwatch.TEST_ALERT_HIGH"
-        const val ACTION_TEST_ALERT_DISCONNECT = "com.mohgwatch.TEST_ALERT_DISCONNECT"
+        const val ACTION_TEST_ALERT = "com.mohgwatch.TEST_ALERT"
         const val ACTION_FORCE_SYNC = "com.mohgwatch.FORCE_SYNC"
         const val ACTION_ALARM_WAKEUP = "com.mohgwatch.ALARM_WAKEUP"
         const val ACTION_MUTE_ALERT = "com.mohgwatch.MUTE_ALERT"
@@ -68,7 +61,6 @@ class GlucoseSyncService : Service() {
         const val ACTION_STOP_ALERT_SOUND = "com.mohgwatch.STOP_ALERT_SOUND"
         const val XDRIP_ACCOUNT_KEY = "xdrip:local"
         private const val XDRIP_GAP_MS = 7 * 60_000L
-        private const val WATCH_CONFIRMATION_WAIT_MS = 5_000L
         /** Process-wide so the receiver can queue broadcasts before the service instance exists. */
         internal val xdripConfirmer = XDripConfirmer()
         private val controlScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -111,15 +103,12 @@ class GlucoseSyncService : Service() {
             context.startForegroundService(Intent(context, GlucoseSyncService::class.java).setAction(ACTION_LOGOUT))
         }
 
-        fun testAlertLow(context: Context, forceMode: String? = null) {
-            context.startService(Intent(context, GlucoseSyncService::class.java).apply { action = ACTION_TEST_ALERT_LOW; forceMode?.let { putExtra("force_mode", it) } })
+        /** Plays one alarm sound with its repetition settings; [forceMode] is "day" or "night" volume. */
+        fun testAlert(context: Context, type: AlarmSoundType, forceMode: String) {
+            context.startService(Intent(context, GlucoseSyncService::class.java).setAction(ACTION_TEST_ALERT)
+                .putExtra("type", type.name).putExtra("force_mode", forceMode))
         }
-        fun testAlertHigh(context: Context, forceMode: String? = null) {
-            context.startService(Intent(context, GlucoseSyncService::class.java).apply { action = ACTION_TEST_ALERT_HIGH; forceMode?.let { putExtra("force_mode", it) } })
-        }
-        fun testAlertDisconnect(context: Context, forceMode: String? = null) {
-            context.startService(Intent(context, GlucoseSyncService::class.java).apply { action = ACTION_TEST_ALERT_DISCONNECT; forceMode?.let { putExtra("force_mode", it) } })
-        }
+
         const val ACTION_INJECT_READING = "com.mohgwatch.INJECT_READING"
 
         /** Shows a made-up value marked as a test; [alarms] also runs the real alarm rules on it. */
@@ -130,11 +119,7 @@ class GlucoseSyncService : Service() {
                 putExtra("trend_arrow", trendArrow.apiValue)
                 putExtra("alarms", alarms)
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
-            }
+            context.startForegroundService(intent)
         }
 
 
@@ -214,15 +199,11 @@ class GlucoseSyncService : Service() {
     @Volatile private var destroyed = false
     @Volatile private var stopping = false
     @Volatile private var watchConnected = false
+    private val watchHistory = WatchHistoryTracker()
     @Volatile private var networkBlocked: Boolean? = null
     @Volatile private var blockedNetwork: android.net.Network? = null
-    private val soundMutex = Mutex()
-    @Volatile private var soundJob: Job? = null
     @Volatile private var snoozedHazard: GlucoseRange? = null
-    @Volatile private var soundAlertId: Int? = null
-    @Volatile private var soundChannel: String? = null
-    private val alertIds = java.util.concurrent.ConcurrentHashMap<String, Int>()
-    private val nextAlertId = java.util.concurrent.atomic.AtomicInteger(10_000)
+    private lateinit var alerts: AlertPlayer
 
     @Synchronized private fun updatePersistentWakeLock(enabled: Boolean) {
         if (enabled && GlucoseSyncState.isSyncing.value) {
@@ -274,7 +255,8 @@ class GlucoseSyncService : Service() {
         historyStore = GlucoseHistoryStore(this)
         historyRecorder = com.mohgwatch.phone.data.history.HistoryRecorder(
             com.mohgwatch.phone.data.history.HistoryDatabase.get(this).dao())
-        createNotificationChannel()
+        alerts = AlertPlayer(this, serviceScope, settingsStore, dataLayerSender)
+        createNotificationChannels()
         registerNetworkCallback()
         observeWristState()
         observeWidgetFreshness()
@@ -416,7 +398,7 @@ class GlucoseSyncService : Service() {
                         GlucoseSyncState.isSyncing.value = false
                         pollTimerJob?.cancelAndJoin()
                         syncJob?.cancelAndJoin()
-                        soundJob?.cancelAndJoin()
+                        alerts.stopSoundAndJoin()
                         credentialStore.clear()
                         apiClient.clearSession()
                         stopSync()
@@ -426,71 +408,32 @@ class GlucoseSyncService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_MUTE_ALERT -> {
-                val alertId = intent.getIntExtra("alert_id", -1)
-                if (alertId == soundAlertId) cancelSound()
+                alerts.mute(intent.getIntExtra(AlertPlayer.EXTRA_ALERT_ID, -1))
                 return START_STICKY
             }
             ACTION_STOP_ALERT_SOUND -> {
-                Diagnostics.record(this, "PHONE_ALERT_SOUND_STOPPED", "playing=${soundJob?.isActive == true}", activeCycleId)
-                cancelSound()
+                Diagnostics.record(this, "PHONE_ALERT_SOUND_STOPPED", "playing=${alerts.isPlaying}", activeCycleId)
+                alerts.stopSound()
                 return START_STICKY
             }
             ACTION_SNOOZE_ALERTS -> {
-                cancelGlucoseAlerts()
-                cancelSound()
+                alerts.cancelGlucose()
+                alerts.stopSound()
                 phoneAlertContext = null
                 return START_STICKY
             }
             ACTION_CLEAR_NOTIFICATIONS -> {
-                val manager = getSystemService(NotificationManager::class.java)
-                manager.cancelAll()
-                cancelSound()
-                alertIds.clear()
+                alerts.clearAll()
                 return START_STICKY
             }
-            ACTION_TEST_ALERT_LOW -> {
-                val forceMode = intent?.getStringExtra("force_mode")
-                serviceScope.launch {
-                    val settings = settingsStore.getSettings()
-                    val lang = settings.language
-                    sendAlertNotification(
-                        trStr(lang, "Testowy Niski", "Test Low"),
-                        trStr(lang, "To jest alert testowy dla niskiego stężenia glukozy.", "This is a test low glucose alert."),
-                        settings.lowGlucoseSoundUri,
-                        ALERT_LOW_CHANNEL_ID,
-                        forceMode ?: "test"
-                    )
+            ACTION_TEST_ALERT -> {
+                val type = AlarmSoundType.valueOf(intent.getStringExtra("type")!!)
+                val (title, content) = when (type) {
+                    AlarmSoundType.LOW -> "Testowy Niski" to "To jest alert testowy dla niskiego stężenia glukozy."
+                    AlarmSoundType.HIGH -> "Testowy Wysoki" to "To jest alert testowy dla wysokiego stężenia glukozy."
+                    AlarmSoundType.DISCONNECT -> "Testowe Rozłączenie" to "To jest alert testowy o błędzie połączenia."
                 }
-                return START_STICKY
-            }
-            ACTION_TEST_ALERT_HIGH -> {
-                val forceMode = intent?.getStringExtra("force_mode")
-                serviceScope.launch {
-                    val settings = settingsStore.getSettings()
-                    val lang = settings.language
-                    sendAlertNotification(
-                        trStr(lang, "Testowy Wysoki", "Test High"),
-                        trStr(lang, "To jest alert testowy dla wysokiego stężenia glukozy.", "This is a test high glucose alert."),
-                        settings.highGlucoseSoundUri,
-                        ALERT_HIGH_CHANNEL_ID,
-                        forceMode ?: "test"
-                    )
-                }
-                return START_STICKY
-            }
-            ACTION_TEST_ALERT_DISCONNECT -> {
-                val forceMode = intent?.getStringExtra("force_mode")
-                serviceScope.launch {
-                    val settings = settingsStore.getSettings()
-                    val lang = settings.language
-                    sendAlertNotification(
-                        trStr(lang, "Testowe Rozłączenie", "Test Disconnect"),
-                        trStr(lang, "To jest alert testowy o błędzie połączenia.", "This is a test disconnect alert."),
-                        settings.disconnectSoundUri,
-                        ALERT_DISCONNECT_CHANNEL_ID,
-                        forceMode ?: "test"
-                    )
-                }
+                alerts.show(type, title, content, forceMode = intent.getStringExtra("force_mode"))
                 return START_STICKY
             }
             ACTION_INJECT_READING -> {
@@ -519,6 +462,10 @@ class GlucoseSyncService : Service() {
             }
             ACTION_XDRIP_READING -> {
                 startForegroundWithNotification()
+                // Taken before the receiver lets the phone sleep again; confirming a reading may wait for the Web Service.
+                val wakeLock = getSystemService(android.os.PowerManager::class.java)
+                    .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "MohgWatch::XDripWakeLock")
+                wakeLock.acquire(60_000L)
                 serviceScope.launch {
                     if (stopping || !settingsStore.getSettings().isSyncEnabled) {
                         stopSync()
@@ -530,7 +477,7 @@ class GlucoseSyncService : Service() {
                     } else {
                         confirmXDripBroadcasts()
                     }
-                }
+                }.invokeOnCompletion { if (wakeLock.isHeld) runCatching { wakeLock.release() } }
                 return START_STICKY
             }
             ACTION_FORCE_SYNC -> {
@@ -581,7 +528,7 @@ class GlucoseSyncService : Service() {
             val cm = getSystemService(android.net.ConnectivityManager::class.java)
             try { cm?.unregisterNetworkCallback(it) } catch (e: Exception) {}
         }
-        cancelSound()
+        alerts.stopSound()
         serviceScope.cancel()
         GlucoseSyncState.isSyncing.value = false
         updatePersistentWakeLock(false)
@@ -592,7 +539,7 @@ class GlucoseSyncService : Service() {
         // Foreground promotion has a system deadline; do not wait for disk on the main thread.
         // Re-promotion keeps the last reading instead of flashing the start-up text.
         val notification = lastNotification ?: buildNotification(OngoingNotificationText(
-            trStr("system", "Uruchamianie synchronizacji…", "Starting sync..."), null, null))
+            "Uruchamianie synchronizacji…", null, null))
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -635,7 +582,11 @@ class GlucoseSyncService : Service() {
                     updatePersistentWakeLock(settings.persistentWakeLockEnabled)
                     launch {
                         withTimeoutOrNull(5_000L) {
-                            watchConnected = dataLayerSender.isWatchConnected()
+                            val connected = dataLayerSender.isWatchConnected()
+                            // Only the newest reading waits for a disconnected watch, so it needs the whole chart again.
+                            if (connected && !watchConnected) watchHistory.reset()
+                            watchConnected = connected
+                            GlucoseSyncState.watchConnected.value = connected
                             dataLayerSender.requestWristCheck()
                         }
                     }
@@ -710,7 +661,7 @@ class GlucoseSyncService : Service() {
         glucoseRange = GlucoseRange.NORMAL
         phoneAlertContext = null
         lastGraphFetch = 0L
-        cancelGlucoseAlerts()
+        alerts.cancelGlucose()
         if (switched) {
             // The new source reports its own outage.
             endOutage()
@@ -726,8 +677,15 @@ class GlucoseSyncService : Service() {
             .take(8).joinToString("") { "%02x".format(it) }
     }
 
-    private suspend fun sendHistory() =
-        dataLayerSender.sendGlucoseHistory(GlucoseSyncState.history.value, historySourceKey())
+    /** The whole chart goes to the watch only when it may miss something; new readings are sent one by one. */
+    private suspend fun sendHistory() {
+        val history = GlucoseSyncState.history.value
+        val source = historySourceKey()
+        val now = SystemClock.elapsedRealtime()
+        val full = watchHistory.needsFull(source, history.map { it.timestamp }, now)
+        val sent = dataLayerSender.sendGlucoseHistory(if (full) history else WatchHistoryTracker.tail(history), source)
+        if (full && sent) watchHistory.fullSent(source, history.map { it.timestamp }, now)
+    }
 
     private suspend fun mergeHistory(readings: List<GlucoseReading>) {
         GlucoseSyncState.history.value = GlucoseHistoryPolicy.merge(
@@ -853,11 +811,8 @@ class GlucoseSyncService : Service() {
                     activeApiStage = "history"
                     when (val graph = withTimeoutOrNull(30_000L) { apiClient.getGraphData() }) {
                         is LibreLinkUpClient.ApiResult.Success -> {
-                            GlucoseSyncState.history.value = GlucoseHistoryPolicy.merge(
-                                GlucoseSyncState.history.value, graph.data, System.currentTimeMillis())
                             lastGraphFetch = System.currentTimeMillis()
-                            activeAccountId?.let { historyStore.save(it, GlucoseSyncState.history.value) }
-                            recordHistory(graph.data)
+                            mergeHistory(graph.data)
                         }
                         else -> {
                             Diagnostics.record(this, "HISTORY_ERROR", "stage=history outcome=${if (graph == null) "timeout" else "unavailable"}", activeCycleId)
@@ -915,8 +870,7 @@ class GlucoseSyncService : Service() {
         suspend fun alarm() = readingMutex.withLock {
             if (!isCurrentlyDisconnected || missingDataAlerted) return@withLock
             missingDataAlerted = true
-            sendAlertNotification("Brak danych z $source", notificationText,
-                settings.disconnectSoundUri, ALERT_DISCONNECT_CHANNEL_ID,
+            alerts.show(AlarmSoundType.DISCONNECT, "Brak danych z $source", notificationText,
                 measurementTimestamp = GlucoseSyncState.latestReading.value?.timestamp)
         }
         // The limit may pass between two sync cycles.
@@ -931,7 +885,7 @@ class GlucoseSyncService : Service() {
         missingDataAlerted = false
         missingDataJob?.cancel()
         notificationError = null
-        cancelAlert(ALERT_DISCONNECT_CHANNEL_ID)
+        alerts.cancel(AlarmSoundType.DISCONNECT)
     }
 
     /** A made-up value lives only in [GlucoseSyncState.testReading]: never in the readings, history or sync status. */
@@ -966,7 +920,7 @@ class GlucoseSyncService : Service() {
         GlucoseSyncState.testReading.value = null
         if (!testUsedAlarms) return
         testUsedAlarms = false
-        cancelGlucoseAlerts()
+        alerts.cancelGlucose()
         glucoseRange = GlucoseRange.NORMAL
         phoneAlertContext = null
         snoozedHazard = null
@@ -974,17 +928,15 @@ class GlucoseSyncService : Service() {
 
     internal suspend fun processReading(
         rawReading: GlucoseReading,
-        fromCache: Boolean = false,
         persistReading: Boolean = false
     ) = readingMutex.withLock {
         val settings = settingsStore.getSettings()
-        val lang = settings.language
         val now = System.currentTimeMillis()
         val previousReading = GlucoseSyncState.latestReading.value
         GlucoseSyncState.history.value = GlucoseHistoryPolicy.merge(
             GlucoseSyncState.history.value, listOf(rawReading), now)
         if (previousReading != null && rawReading.timestamp <= previousReading.timestamp) {
-            if (rawReading.timestamp == previousReading.timestamp && rawReading.isFreshAt(now, settings.staleAfterMillis) && !fromCache) {
+            if (rawReading.timestamp == previousReading.timestamp && rawReading.isFreshAt(now, settings.staleAfterMillis)) {
                 GlucoseSyncState.lastSyncTimestamp.value = now
                 GlucoseSyncState.lastError.value = null
                 endOutage()
@@ -1014,21 +966,21 @@ class GlucoseSyncService : Service() {
             }
         }
         val sourceName = settings.dataSource.displayName
-        GlucoseSyncState.syncStatusText.value = trStr(lang, "Pobrano z $sourceName", "Fetched from $sourceName")
-        if (!fromCache && fresh) {
+        GlucoseSyncState.syncStatusText.value = "Pobrano z $sourceName"
+        if (fresh) {
             GlucoseSyncState.lastError.value = null
             GlucoseSyncState.lastSyncTimestamp.value = now
             endOutage()
         }
 
-        Diagnostics.record(this, "MEASUREMENT", "timestamp=${reading.timestamp} ageMs=${now - reading.timestamp} fresh=$fresh cache=$fromCache", activeCycleId)
+        Diagnostics.record(this, "MEASUREMENT", "timestamp=${reading.timestamp} ageMs=${now - reading.timestamp} fresh=$fresh", activeCycleId)
         handleGlucoseAlarms(reading, previousReading, settings, now)
 
         // Persisted history makes the next service instance re-evaluate a pending fresh hazard.
-        if (!fromCache && fresh) handleConnect()
+        if (fresh) handleConnect()
         // Stored after the alarm decision so a slow or broken database never delays it.
         if (persistReading) recordHistory(listOf(reading))
-        dataLayerSender.sendGlucoseReading(reading)
+        if (dataLayerSender.sendGlucoseReading(reading)) watchHistory.readingSent(reading.timestamp)
         try {
             com.mohgwatch.phone.widget.WidgetUpdateHelper.updateAllWidgets(this)
         } catch (cancelled: CancellationException) {
@@ -1046,14 +998,14 @@ class GlucoseSyncService : Service() {
         val fresh = reading.isFreshAt(now, settings.staleAfterMillis)
         val range = GlucoseAlertPolicy.range(reading.value, settings.lowThreshold, settings.highThreshold)
         if (!fresh || range == GlucoseRange.NORMAL || !settings.notifyOutOfRange) {
-            cancelGlucoseAlerts()
+            alerts.cancelGlucose()
             phoneAlertContext = null
         }
         var newAlert = false
         val snoozed = AlertSnooze.isActive(this, now)
         if (fresh && range != GlucoseRange.NORMAL && settings.notifyOutOfRange && snoozed) {
             // Keep silent but remember the hazard so the watch hears about it when the snooze ends.
-            cancelGlucoseAlerts()
+            alerts.cancelGlucose()
             phoneAlertContext = null
             snoozedHazard = range
         } else if (fresh && range != GlucoseRange.NORMAL && settings.notifyOutOfRange) {
@@ -1066,13 +1018,11 @@ class GlucoseSyncService : Service() {
             newAlert = newHazard || phoneAlertContext == null
             // Putting the watch on during a lasting hazard must not ring the phone again.
             if (newAlert || (context != phoneAlertContext && !muted)) {
-                cancelGlucoseAlerts()
+                alerts.cancelGlucose()
                 val low = range == GlucoseRange.LOW
-                val channel = if (low) ALERT_LOW_CHANNEL_ID else ALERT_HIGH_CHANNEL_ID
-                val sound = if (low) settings.lowGlucoseSoundUri else settings.highGlucoseSoundUri
-                sendAlertNotification("Uwaga na glukozę!",
+                alerts.show(if (low) AlarmSoundType.LOW else AlarmSoundType.HIGH, "Uwaga na glukozę!",
                     "Ostatni odczyt to ${GlucoseFormatter.formatWithUnit(reading.value, settings.unit)} (${if (low) "Niski" else "Wysoki"})",
-                    sound, channel, measurementTimestamp = reading.timestamp, test = test)
+                    measurementTimestamp = reading.timestamp, test = test)
             }
             phoneAlertContext = context
         }
@@ -1133,61 +1083,29 @@ class GlucoseSyncService : Service() {
         missingDataJob?.cancel()
         SyncScheduler.cancel(this)
         SyncWatchdogWorker.cancel(this)
-        cancelSound()
+        alerts.stopSound()
         GlucoseSyncState.syncStatusText.value = "Synchronizacja zatrzymana"
         updatePersistentWakeLock(false)
     }
 
-    private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val manager = getSystemService(NotificationManager::class.java)
-
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                getString(R.string.notification_channel_name),
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = getString(R.string.notification_channel_desc)
-                setShowBadge(false)
-            }
-            manager.createNotificationChannel(channel)
-
-            val alertLowChannel = NotificationChannel(
-                ALERT_LOW_CHANNEL_ID,
-                "Alert Niskiego Stężenia Glukozy",
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Alarmy ostrzegające o spadku stężenia glukozy"
+    private fun createNotificationChannels() {
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, getString(R.string.notification_channel_name),
+            NotificationManager.IMPORTANCE_LOW).apply {
+            description = getString(R.string.notification_channel_desc)
+            setShowBadge(false)
+        })
+        listOf(
+            Triple(ALERT_LOW_CHANNEL_ID, "Alert Niskiego Stężenia Glukozy", "Alarmy ostrzegające o spadku stężenia glukozy"),
+            Triple(ALERT_HIGH_CHANNEL_ID, "Alert Wysokiego Stężenia Glukozy", "Alarmy ostrzegające o wzroście stężenia glukozy"),
+            Triple(ALERT_DISCONNECT_CHANNEL_ID, "Alert Połączenia", "Alarmy dotyczące rozłączenia z serwerami")
+        ).forEach { (id, name, about) ->
+            manager.createNotificationChannel(NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH).apply {
+                description = about
+                // AlertPlayer plays the chosen sound itself.
                 setSound(null, null)
                 enableVibration(true)
-            }
-            manager.createNotificationChannel(alertLowChannel)
-
-            val alertHighChannel = NotificationChannel(
-                ALERT_HIGH_CHANNEL_ID,
-                "Alert Wysokiego Stężenia Glukozy",
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Alarmy ostrzegające o wzroście stężenia glukozy"
-                setSound(null, null)
-                enableVibration(true)
-            }
-            manager.createNotificationChannel(alertHighChannel)
-
-            val alertDisconnectChannel = NotificationChannel(
-                ALERT_DISCONNECT_CHANNEL_ID,
-                "Alert Połączenia",
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Alarmy dotyczące rozłączenia z serwerami"
-                setSound(null, null)
-                enableVibration(true)
-            }
-            manager.createNotificationChannel(alertDisconnectChannel)
-
-            // Delete old channel
-            manager.deleteNotificationChannel("mohgwatch_alerts")
-            manager.deleteNotificationChannel("mohgwatch_alerts_silent")
+            })
         }
     }
 
@@ -1251,192 +1169,5 @@ class GlucoseSyncService : Service() {
         val notification = buildNotification(content, chart, compactChart)
         lastNotification = notification
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification)
-    }
-
-    @Synchronized private fun cancelSound() {
-        soundJob?.cancel()
-        soundJob = null
-        soundAlertId = null
-        soundChannel = null
-    }
-
-    private fun cancelAlert(channel: String) {
-        alertIds.remove(channel)?.let { getSystemService(NotificationManager::class.java).cancel(it) }
-        if (soundChannel == channel) cancelSound()
-    }
-
-    private fun cancelGlucoseAlerts() {
-        cancelAlert(ALERT_LOW_CHANNEL_ID)
-        cancelAlert(ALERT_HIGH_CHANNEL_ID)
-    }
-
-    @Synchronized private fun sendAlertNotification(
-        title: String, content: String, soundUriString: String?, channelId: String, forceMode: String? = null,
-        measurementTimestamp: Long? = null, test: Boolean = false
-    ) {
-        if (destroyed || !serviceScope.isActive) return
-        cancelAlert(channelId)
-        cancelSound()
-        val alertId = nextAlertId.incrementAndGet()
-        alertIds[channelId] = alertId
-        val pendingIntent = PendingIntent.getActivity(this, alertId, Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val muteIntent = Intent(this, GlucoseSyncService::class.java).setAction(ACTION_MUTE_ALERT)
-            .putExtra("alert_id", alertId)
-        val mutePendingIntent = PendingIntent.getService(this, alertId, muteIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val notification = NotificationCompat.Builder(this, channelId)
-            .setContentTitle(if (forceMode != null || test) "$title (Test)" else title)
-            .setContentText(content)
-            .setSmallIcon(R.drawable.ic_glucose)
-            .setContentIntent(pendingIntent)
-            .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setSilent(true)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Pomiń (Wycisz)", mutePendingIntent)
-            .setDeleteIntent(mutePendingIntent)
-            .build()
-        getSystemService(NotificationManager::class.java).notify(alertId, notification)
-        val pm = getSystemService(android.os.PowerManager::class.java)
-        val wakeLock = pm.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "MohgWatch::AlertWakeLock")
-        wakeLock.setReferenceCounted(false)
-        // Sound delay (max 30 s) + repetition cap + margin; released as soon as playback ends.
-        val alertWakeMillis = 30_000L + SoundRepeat.MAX_TOTAL_MILLIS + 30_000L
-        wakeLock.acquire(alertWakeMillis)
-        Diagnostics.record(this, "WAKELOCK_ACQUIRED", "type=alert timeoutMs=$alertWakeMillis held=${wakeLock.isHeld}")
-        soundAlertId = alertId
-        soundChannel = channelId
-        val job = serviceScope.launch(Dispatchers.Main.immediate, start = CoroutineStart.LAZY) {
-            try {
-                // Serialize cleanup and playback so cancelling an old alert cannot restore
-                // its volume while a new alert is already playing.
-                soundMutex.withLock {
-                    val initial = settingsStore.getSettings()
-                    if (forceMode == null) delay(initial.notificationSoundDelaySeconds.coerceIn(0, 30) * 1000L)
-                    val expected = when (channelId) {
-                        ALERT_LOW_CHANNEL_ID -> GlucoseRange.LOW
-                        ALERT_HIGH_CHANNEL_ID -> GlucoseRange.HIGH
-                        else -> null
-                    }
-                    val soundType = when (channelId) {
-                        ALERT_LOW_CHANNEL_ID -> AlarmSoundType.LOW
-                        ALERT_HIGH_CHANNEL_ID -> AlarmSoundType.HIGH
-                        else -> AlarmSoundType.DISCONNECT
-                    }
-                    // Checked before the first play and again before every repetition.
-                    suspend fun allowed(settings: UserSettings, awaitWatch: Boolean = false): Boolean {
-                        if (forceMode != null) return true
-                        val connected = withTimeoutOrNull(2_000L) { dataLayerSender.isWatchConnected() } ?: false
-                        val expectedAck = measurementTimestamp?.let { WatchAlertAck(expected?.name ?: WatchAlertAck.MISSING_DATA, it) }
-                        if (awaitWatch && PhoneGlucoseAlertPolicy.shouldMute(settings, expected, connected,
-                                WatchState.wristStatus.value == WristStatus.ON_WRIST, WatchState.lastUpdateTimestamp.value, System.currentTimeMillis())) {
-                            withTimeoutOrNull(WATCH_CONFIRMATION_WAIT_MS) { WatchState.alertAck.first { it != null && it == expectedAck } }
-                        }
-                        val confirmed = expectedAck != null && WatchState.alertAck.value == expectedAck
-                        val current = if (test) GlucoseSyncState.testReading.value else GlucoseSyncState.latestReading.value
-                        val now = System.currentTimeMillis()
-                        if (expected != null && AlertSnooze.isActive(this@GlucoseSyncService, now)) {
-                            Diagnostics.record(this@GlucoseSyncService, "PHONE_ALERT_SOUND_SKIPPED", "channel=$channelId snoozed=true")
-                            return false
-                        }
-                        if (!PhoneGlucoseAlertPolicy.shouldPlaySound(settings, current, expected, connected,
-                                WatchState.wristStatus.value == WristStatus.ON_WRIST, WatchState.lastUpdateTimestamp.value, now, confirmedByWatch = confirmed)) {
-                            Diagnostics.record(this@GlucoseSyncService, "PHONE_ALERT_SOUND_SKIPPED", "channel=$channelId watchConfirmed=$confirmed")
-                            return false
-                        }
-                        return true
-                    }
-                    fun volumeFor(settings: UserSettings) = when (forceMode) {
-                        "day" -> settings.notificationVolume
-                        "night" -> settings.nightNotificationVolume
-                        else -> if (settings.isNightTime()) settings.nightNotificationVolume else settings.notificationVolume
-                    }.coerceIn(0f, 1f)
-                    val settings = settingsStore.getSettings()
-                    if (!allowed(settings, awaitWatch = true)) return@withLock
-                    if (volumeFor(settings) <= 0f) return@withLock
-                    val repeat = settings.soundRepeat(soundType)
-                    val audio = getSystemService(android.media.AudioManager::class.java)
-                    val originalVolume = audio.getStreamVolume(android.media.AudioManager.STREAM_ALARM)
-                    val player = android.media.MediaPlayer()
-                    try {
-                        AlarmSoundLoop.open(
-                            chosen = soundUriString?.let { android.net.Uri.parse(it) },
-                            default = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM),
-                            onFailure = { error ->
-                                Log.w(TAG, "Nie można otworzyć wybranego dźwięku alarmu; używam domyślnego", error)
-                                Diagnostics.record(this@GlucoseSyncService, "PHONE_ALERT_SOUND_FALLBACK",
-                                    "channel=$channelId ${Diagnostics.error(error)}")
-                            }
-                        ) { uri ->
-                            // Also clears the error state left by a sound that could not be opened.
-                            player.reset()
-                            player.setAudioAttributes(android.media.AudioAttributes.Builder()
-                                .setUsage(android.media.AudioAttributes.USAGE_ALARM)
-                                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-                            player.setDataSource(this@GlucoseSyncService, uri)
-                            suspendCancellableCoroutine<Unit> { continuation ->
-                                player.setOnErrorListener { _, what, extra ->
-                                    if (continuation.isActive) continuation.resumeWithException(java.io.IOException("Błąd przygotowania alarmu: $what/$extra"))
-                                    true
-                                }
-                                player.setOnPreparedListener { if (continuation.isActive) continuation.resume(Unit) }
-                                player.prepareAsync()
-                            }
-                        }
-                        audio.setStreamVolume(android.media.AudioManager.STREAM_ALARM,
-                            audio.getStreamMaxVolume(android.media.AudioManager.STREAM_ALARM), 0)
-                        var volume = volumeFor(settings)
-                        val plays = AlarmSoundLoop.play(
-                            repeat = repeat,
-                            now = SystemClock::elapsedRealtime,
-                            canContinue = {
-                                val current = settingsStore.getSettings()
-                                volume = volumeFor(current)
-                                volume > 0f && allowed(current)
-                            }
-                        ) { limitMillis ->
-                            val completed = withTimeoutOrNull(limitMillis) {
-                                suspendCancellableCoroutine<Boolean> { continuation ->
-                                    player.setOnCompletionListener { if (continuation.isActive) continuation.resume(true) }
-                                    player.setOnErrorListener { _, what, extra ->
-                                        Log.e(TAG, "Błąd odtwarzania alarmu: $what/$extra")
-                                        if (continuation.isActive) continuation.resume(false)
-                                        true
-                                    }
-                                    player.setVolume(volume, volume)
-                                    player.seekTo(0)
-                                    player.start()
-                                }
-                            }
-                            // A timeout cuts the play short; pausing lets the next repetition restart cleanly.
-                            if (completed == null) runCatching { player.pause() }
-                            completed != false
-                        }
-                        Diagnostics.record(this@GlucoseSyncService, "PHONE_ALERT_SOUND_PLAYED",
-                            "channel=$channelId mode=${repeat.mode} plays=$plays limitMs=${repeat.totalLimitMillis}")
-                    } finally {
-                        runCatching { player.setOnCompletionListener(null) }
-                        runCatching { player.setOnPreparedListener(null) }
-                        runCatching { player.setOnErrorListener(null) }
-                        runCatching { player.release() }
-                        runCatching { audio.setStreamVolume(android.media.AudioManager.STREAM_ALARM, originalVolume, 0) }
-                    }
-                }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                Log.e(TAG, "Nie udało się odtworzyć dźwięku alarmu", error)
-                Diagnostics.record(this@GlucoseSyncService, "PHONE_ALERT_SOUND_FAILED", "channel=$channelId ${Diagnostics.error(error)}")
-            } finally {
-                val held = wakeLock.isHeld
-                if (held) wakeLock.release()
-                Diagnostics.record(this@GlucoseSyncService, "WAKELOCK_RELEASED", "type=alert wasHeld=$held held=${wakeLock.isHeld}")
-            }
-        }
-        soundJob = job
-        job.invokeOnCompletion {
-            if (wakeLock.isHeld) runCatching { wakeLock.release() }
-        }
-        job.start()
     }
 }

@@ -11,7 +11,7 @@ interface GlucoseDao {
     @Query("SELECT * FROM readings ORDER BY timestamp DESC LIMIT 2")
     fun observeLatestTwo(): Flow<List<GlucoseReadingEntity>>
 
-    @Query("SELECT * FROM readings WHERE timestamp > :since ORDER BY timestamp ASC")
+    @Query("SELECT * FROM readings WHERE timestamp >= :since ORDER BY timestamp ASC")
     suspend fun getReadingsSince(since: Long): List<GlucoseReadingEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

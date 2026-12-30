@@ -22,7 +22,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.mohgwatch.phone.data.history.InjectionForm
-import com.mohgwatch.phone.util.tr
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 
@@ -37,7 +36,7 @@ internal class WheelSpec(val values: List<String>, val initialIndex: Int, val su
 internal fun MultiplierWheelDialog(current: String, onDismiss: () -> Unit, title: String? = null, onPick: (String) -> Unit) {
     val values = remember { InjectionForm.stepValues(0.1, MULTIPLIER_MAX) }
     val start = InjectionForm.parseDecimal(current) ?: 1.0
-    WheelDialog(title ?: tr("Aktualny mnożnik", "Current multiplier"),
+    WheelDialog(title ?: "Aktualny mnożnik",
         listOf(WheelSpec(values, InjectionForm.wheelIndex(0.1, MULTIPLIER_MAX, start))), onDismiss) { onPick(values[it[0]]) }
 }
 
@@ -77,7 +76,7 @@ internal fun WheelDialog(title: String, columns: List<WheelSpec>, onDismiss: () 
                         }
                     }
                 }
-                Text(tr("Przewiń i dotknij środkowej wartości, aby ją zapisać.", "Scroll and tap the middle value to save it."),
+                Text("Przewiń i dotknij środkowej wartości, aby ją zapisać.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
             }
@@ -88,7 +87,7 @@ internal fun WheelDialog(title: String, columns: List<WheelSpec>, onDismiss: () 
 @Composable
 private fun WheelColumn(spec: WheelSpec, state: LazyListState, centre: Int, modifier: Modifier, onPickCentre: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val pickHint = tr("Dotknij, aby wybrać", "Tap to choose")
+    val pickHint = "Dotknij, aby wybrać"
     LazyColumn(
         state = state,
         flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Center),

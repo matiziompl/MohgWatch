@@ -19,11 +19,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.mohgwatch.core.util.GlucoseFormatter
 import com.mohgwatch.phone.data.CredentialStore
 import com.mohgwatch.phone.data.NightTestManager
 import com.mohgwatch.phone.data.ReadinessIssue
 import com.mohgwatch.phone.data.SettingsStore
+import com.mohgwatch.phone.service.DataLayerSender
 import com.mohgwatch.phone.service.GlucoseSyncService
 import com.mohgwatch.phone.service.GlucoseSyncState
 import com.mohgwatch.phone.ui.components.StatusStrip
@@ -31,7 +33,6 @@ import com.mohgwatch.phone.ui.components.nightTestTime
 import com.mohgwatch.phone.ui.components.rememberNightReadiness
 import com.mohgwatch.phone.ui.navigation.Screen
 import com.mohgwatch.phone.ui.theme.*
-import com.mohgwatch.phone.util.tr
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -67,11 +68,17 @@ fun StatusScreen(onNavigate: (Screen) -> Unit) {
     val isSyncing by GlucoseSyncState.isSyncing.collectAsState()
     val lastError by GlucoseSyncState.lastError.collectAsState()
     val lastSyncTs by GlucoseSyncState.lastSyncTimestamp.collectAsState()
+    val watchConnected by GlucoseSyncState.watchConnected.collectAsState()
 
     var credentialsPresent by remember { mutableStateOf(false) }
 
     LaunchedEffect(settings.dataSource) {
         credentialsPresent = credentialStore.isReady(settings.dataSource)
+    }
+    // The sync cycle keeps this current later; opening the screen must not show an answer from minutes ago.
+    LifecycleResumeEffect(Unit) {
+        val check = scope.launch { GlucoseSyncState.watchConnected.value = DataLayerSender(context).isWatchConnected() }
+        onPauseOrDispose { check.cancel() }
     }
     LaunchedEffect(refreshing) {
         if (!refreshing) return@LaunchedEffect
@@ -86,11 +93,6 @@ fun StatusScreen(onNavigate: (Screen) -> Unit) {
         refreshing = false
     }
 
-    val compact = false
-    val screenPaddingHorizontal = if (compact) 16.dp else 24.dp
-    val screenPaddingVertical = if (compact) 10.dp else 24.dp
-    val cardPadding = if (compact) 12.dp else 20.dp
-    val cardSpacing = if (compact) 8.dp else 16.dp
 
     // Refresh only fetches; it must never re-enable a sync the user turned off.
     PullToRefreshBox(isRefreshing = refreshing, modifier = Modifier.fillMaxSize(),
@@ -99,12 +101,12 @@ fun StatusScreen(onNavigate: (Screen) -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = screenPaddingHorizontal, vertical = screenPaddingVertical),
+            .padding(horizontal = 24.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (!settings.hideStatusHeader) {
             Text(
-                tr("Status Glukozy", "Glucose Status"),
+                "Status Glukozy",
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground
             )
@@ -113,18 +115,18 @@ fun StatusScreen(onNavigate: (Screen) -> Unit) {
 
         nightTest.activeRun?.let { run ->
             StatusStrip(
-                tr("Pomiar nocny trwa od ${nightTestTime(run.startedAtMillis)}", "Night measurement since ${nightTestTime(run.startedAtMillis)}"),
-                tr("Zakończ", "Stop"), warning = false
+                "Pomiar nocny trwa od ${nightTestTime(run.startedAtMillis)}",
+                "Zakończ", warning = false
             ) { scope.launch { nightTests.stop() } }
-            Spacer(modifier = Modifier.height(cardSpacing))
+            Spacer(modifier = Modifier.height(16.dp))
         }
         if (readiness.issues.isNotEmpty() && settings.isSyncEnabled && credentialsPresent) {
             StatusStrip(
-                if (ReadinessIssue.NIGHT_OUTAGE in readiness.issues) tr("W nocy nie było internetu", "No internet last night")
-                else tr("Telefon nie jest gotowy na noc", "Phone is not ready for the night"),
-                tr("Sprawdź", "Check"), warning = true
+                if (ReadinessIssue.NIGHT_OUTAGE in readiness.issues) "W nocy nie było internetu"
+                else "Telefon nie jest gotowy na noc",
+                "Sprawdź", warning = true
             ) { onNavigate(Screen.SettingsSync) }
-            Spacer(modifier = Modifier.height(cardSpacing))
+            Spacer(modifier = Modifier.height(16.dp))
         }
 
         // Glucose display card (Card 1)
@@ -134,17 +136,17 @@ fun StatusScreen(onNavigate: (Screen) -> Unit) {
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
-                modifier = Modifier.padding(cardPadding),
+                modifier = Modifier.padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    if (testReading != null) tr("TEST: dane testowe, to nie jest prawdziwy pomiar", "TEST: test data, not a real reading")
-                    else if (settings.showSourceOnStatus) tr("Ostatni odczyt z ${settings.dataSource.displayName}", "Last reading from ${settings.dataSource.displayName}")
-                    else tr("Ostatni odczyt", "Last reading"),
-                    style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
+                    if (testReading != null) "TEST: dane testowe, to nie jest prawdziwy pomiar"
+                    else if (settings.showSourceOnStatus) "Ostatni odczyt z ${settings.dataSource.displayName}"
+                    else "Ostatni odczyt",
+                    style = MaterialTheme.typography.labelLarge,
                     color = if (testReading != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(modifier = Modifier.height(if (compact) 6.dp else 12.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 val reading = testReading ?: liveReading
                 if (reading != null) {
@@ -162,44 +164,44 @@ fun StatusScreen(onNavigate: (Screen) -> Unit) {
                     ) {
                         Text(
                             valueStr,
-                            fontSize = if (compact) 48.sp else 60.sp,
+                            fontSize = 60.sp,
                             fontWeight = FontWeight.Bold,
                             color = rangeColor
                         )
-                        Spacer(modifier = Modifier.width(if (compact) 8.dp else 12.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             reading.trendArrow.symbol,
-                            fontSize = if (compact) 38.sp else 48.sp,
+                            fontSize = 48.sp,
                             fontWeight = FontWeight.Bold,
                             color = rangeColor
                         )
-                        SensorRemaining(settings, compact, Modifier.padding(start = if (compact) 12.dp else 20.dp))
+                        SensorRemaining(settings, Modifier.padding(start = 20.dp))
                     }
 
                     Text(
                         settings.unit.label,
-                        style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.height(if (compact) 4.dp else 8.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         GlucoseFormatter.formatMinutesAgo(reading.getMinutesAgo()),
-                        style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.outline
                     )
                 } else {
                     Text(
-                        tr("---", "---"),
-                        fontSize = if (compact) 48.sp else 64.sp,
+                        "---",
+                        fontSize = 64.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.outline
                     )
                     Text(
                         settings.unit.label,
-                        style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.height(if (compact) 4.dp else 8.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         syncStatusText,
                         style = MaterialTheme.typography.bodyMedium,
@@ -210,7 +212,7 @@ fun StatusScreen(onNavigate: (Screen) -> Unit) {
             }
         }
 
-        Spacer(modifier = Modifier.height(cardSpacing))
+        Spacer(modifier = Modifier.height(16.dp))
 
         // Connection status.
         Card(
@@ -218,24 +220,24 @@ fun StatusScreen(onNavigate: (Screen) -> Unit) {
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(modifier = Modifier.padding(cardPadding)) {
+            Column(modifier = Modifier.padding(20.dp)) {
                 if (!credentialsPresent) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(ErrorRed.copy(alpha = 0.15f), RoundedCornerShape(8.dp))
-                            .padding(if (compact) 8.dp else 12.dp),
+                            .padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(Icons.Filled.Warning, null, tint = ErrorRed)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            tr("Brak danych logowania. Otwórz Ustawienia → Profil.", "No login data. Open Settings → Profile."),
+                            "Brak danych logowania. Otwórz Ustawienia → Profil.",
                             color = ErrorRed,
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
-                    Spacer(modifier = Modifier.height(if (compact) 8.dp else 16.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
 
                 Row(
@@ -252,18 +254,18 @@ fun StatusScreen(onNavigate: (Screen) -> Unit) {
                     Text(
                         if (isSyncing) "Usługa w tle aktywna" else "Usługa w tle zatrzymana",
                         color = MaterialTheme.colorScheme.onSurface,
-                        style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.weight(1f)
                     )
                     Icon(
                         Icons.Filled.Sync,
                         null,
-                        modifier = Modifier.size(if (compact) 18.dp else 24.dp),
+                        modifier = Modifier.size(24.dp),
                         tint = if (isSyncing) SuccessGreen else MaterialTheme.colorScheme.outline
                     )
                 }
 
-                Spacer(modifier = Modifier.height(if (compact) 6.dp else 12.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     "Status: $syncStatusText",
                     style = MaterialTheme.typography.bodySmall,
@@ -280,17 +282,21 @@ fun StatusScreen(onNavigate: (Screen) -> Unit) {
                     )
                 }
 
-                Spacer(modifier = Modifier.height(if (compact) 8.dp else 16.dp))
+                Spacer(modifier = Modifier.height(16.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-                Spacer(modifier = Modifier.height(if (compact) 8.dp else 16.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Watch, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(10.dp))
-                    Text("Bluetooth Data Layer", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    Text("Zegarek", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                     Text(
-                        if (liveReading != null) "Wysłano na zegarek" else "Gotowe do wysłania",
-                        color = SuccessGreen,
+                        when (watchConnected) {
+                            true -> "Połączony"
+                            false -> "Niepołączony"
+                            null -> "Sprawdzam…"
+                        },
+                        color = if (watchConnected == true) SuccessGreen else MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -299,33 +305,33 @@ fun StatusScreen(onNavigate: (Screen) -> Unit) {
         }
 
         if (settings.showInjectionSites) {
-            Spacer(modifier = Modifier.height(cardSpacing))
+            Spacer(modifier = Modifier.height(16.dp))
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(cardPadding)) {
+                Column(modifier = Modifier.padding(20.dp)) {
                     val sites = com.mohgwatch.core.util.InjectionSiteHelper.getSiteName(
                         com.mohgwatch.core.util.InjectionSiteHelper.getTodayCycleIndex()
                     )
                     Text(
                         text = "Dzisiejsze miejsca zastrzyków:",
-                        style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = sites,
-                        style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(if (compact) 12.dp else 24.dp))
+        Spacer(modifier = Modifier.height(24.dp))
         if (snoozeActive) {
             FilledTonalButton(
                 onClick = { GlucoseSyncService.cancelSnooze(context) },
@@ -338,8 +344,7 @@ fun StatusScreen(onNavigate: (Screen) -> Unit) {
             ) {
                 Icon(Icons.Filled.NotificationsOff, null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(tr("Wyciszone do ${nightTestTime(snoozeUntil ?: 0L)} · Wyłącz wyciszenie",
-                    "Snoozed until ${nightTestTime(snoozeUntil ?: 0L)} · Cancel snooze"))
+                Text("Wyciszone do ${nightTestTime(snoozeUntil ?: 0L)} · Wyłącz wyciszenie")
             }
             Spacer(modifier = Modifier.height(8.dp))
         } else if (settings.alertSnoozeMinutes > 0) {
@@ -350,20 +355,19 @@ fun StatusScreen(onNavigate: (Screen) -> Unit) {
             ) {
                 Icon(Icons.Filled.NotificationsPaused, null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(tr("Wycisz powiadomienia na ${settings.alertSnoozeMinutes} min",
-                    "Snooze alerts for ${settings.alertSnoozeMinutes} min"))
+                Text("Wycisz powiadomienia na ${settings.alertSnoozeMinutes} min")
             }
             Spacer(modifier = Modifier.height(8.dp))
         }
         if (!settings.hideClearAlertsButton) Button(
             onClick = { GlucoseSyncService.clearNotifications(context) },
-            modifier = Modifier.fillMaxWidth().height(if (compact) 36.dp else 40.dp),
+            modifier = Modifier.fillMaxWidth().height(40.dp),
             contentPadding = PaddingValues(0.dp),
             shape = RoundedCornerShape(8.dp),
             border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color.DarkGray),
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
         ) {
-            Text("Przerwij wszystkie alerty", fontSize = if (compact) 14.sp else 16.sp)
+            Text("Przerwij wszystkie alerty", fontSize = 16.sp)
         }
     }
     }

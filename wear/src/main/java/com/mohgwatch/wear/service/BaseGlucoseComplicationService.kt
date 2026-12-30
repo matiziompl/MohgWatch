@@ -1,5 +1,7 @@
 package com.mohgwatch.wear.service
 
+import android.content.ComponentName
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -11,6 +13,7 @@ import androidx.core.content.ContextCompat
 import androidx.wear.watchface.complications.data.*
 import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import androidx.wear.watchface.complications.datasource.ComplicationDataSourceService
+import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
 import androidx.wear.watchface.complications.datasource.ComplicationDataTimeline
 import androidx.wear.watchface.complications.datasource.TimeInterval
 import androidx.wear.watchface.complications.datasource.TimelineEntry
@@ -28,6 +31,21 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.time.Instant
+
+internal fun requestComplicationUpdates(context: Context) {
+    try {
+        listOf(
+            GlucoseTrendWhiteComplicationService::class.java,
+            GlucoseAndTrendComplicationService::class.java,
+            GlucoseWhiteComplicationService::class.java,
+            TrendWhiteComplicationService::class.java
+        ).forEach {
+            ComplicationDataSourceUpdateRequester.create(context, ComponentName(context, it)).requestUpdateAll()
+        }
+    } catch (e: Exception) {
+        Log.e("GlucoseComplication", "Błąd aktualizacji komplikacji", e)
+    }
+}
 
 abstract class BaseGlucoseComplicationService : ComplicationDataSourceService() {
     

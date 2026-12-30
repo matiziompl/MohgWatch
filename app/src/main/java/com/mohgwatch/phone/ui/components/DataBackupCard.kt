@@ -34,7 +34,6 @@ import com.mohgwatch.phone.data.backup.DataBackupReminder
 import com.mohgwatch.phone.data.backup.DataBackupState
 import com.mohgwatch.phone.data.backup.DataBackupStore
 import com.mohgwatch.phone.data.history.HistoryCsv
-import com.mohgwatch.phone.util.tr
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
@@ -53,8 +52,7 @@ fun DataBackupCard() {
     val state by remember { DataBackupStore.observe(context) }.collectAsState(initial = DataBackupStore.read(context))
     val running by DataBackup.running.collectAsState()
     var pickError by remember { mutableStateOf<String?>(null) }
-    val pickFailed = tr("Nie udało się użyć tego miejsca. Wybierz inne, np. Dysk Google.",
-        "This place cannot be used. Choose another one, e.g. Google Drive.")
+    val pickFailed = "Nie udało się użyć tego miejsca. Wybierz inne, np. Dysk Google."
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(DataBackup.MIME_TYPE)) { uri ->
         if (uri != null) scope.launch {
@@ -69,51 +67,50 @@ fun DataBackupCard() {
     }
 
     SettingsCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(tr("Automatyczny eksport", "Automatic export"), style = MaterialTheme.typography.titleMedium)
+        Text("Automatyczny eksport", style = MaterialTheme.typography.titleMedium)
         Text(
-            tr("Wybierz raz miejsce pliku, np. Dysk Google. MohgWatch będzie sam nadpisywać go aktualnymi danymi: glukozą, wstrzyknięciami i ustawieniami. Bez hasła, imienia, nazwiska i daty urodzenia.",
-                "Choose a file location once, e.g. Google Drive. MohgWatch then keeps overwriting it with current data: glucose, injections and settings. Without the password, name and birth date."),
+            "Wybierz raz miejsce pliku, np. Dysk Google. MohgWatch będzie sam nadpisywać go aktualnymi danymi: glukozą, wstrzyknięciami i ustawieniami. Bez hasła, imienia, nazwiska i daty urodzenia.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        if (state.uri != null) Text(tr("Plik", "File") + ": ${state.label}", style = MaterialTheme.typography.bodyMedium)
+        if (state.uri != null) Text("Plik: ${state.label}", style = MaterialTheme.typography.bodyMedium)
         Text(statusText(state, running), style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         (pickError ?: errorText(state).takeIf { !running })?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
         Button(enabled = !running, onClick = { if (state.uri == null) pick() else DataBackup.start(context) }, modifier = Modifier.fillMaxWidth()) {
-            Text(if (state.uri == null) tr("Wybierz miejsce i eksportuj", "Choose a place and export") else tr("Eksportuj teraz", "Export now"))
+            Text(if (state.uri == null) "Wybierz miejsce i eksportuj" else "Eksportuj teraz")
         }
         if (state.uri != null) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(enabled = !running, onClick = { pick() }) { Text(tr("Zmień miejsce", "Change place")) }
+                TextButton(enabled = !running, onClick = { pick() }) { Text("Zmień miejsce") }
                 TextButton(enabled = !running, onClick = {
                     release(context, state.uri)
                     DataBackupStore.clearTarget(context)
-                }) { Text(tr("Odłącz plik", "Disconnect file")) }
+                }) { Text("Odłącz plik") }
             }
-            Text(tr("Jak często", "How often"), style = MaterialTheme.typography.labelLarge)
+            Text("Jak często", style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BackupFrequency.entries.forEach { option ->
                     FilterChip(selected = state.frequency == option, onClick = { DataBackupStore.setFrequency(context, option) },
                         label = {
                             Text(when (option) {
-                                BackupFrequency.DAILY -> tr("Codziennie", "Daily")
-                                BackupFrequency.WEEKLY -> tr("Co tydzień", "Weekly")
-                                BackupFrequency.MANUAL -> tr("Tylko ręcznie", "Only manually")
+                                BackupFrequency.DAILY -> "Codziennie"
+                                BackupFrequency.WEEKLY -> "Co tydzień"
+                                BackupFrequency.MANUAL -> "Tylko ręcznie"
                             })
                         })
                 }
             }
         }
-        Text(tr("Przypomnij, gdy nie było eksportu przez", "Remind me when there was no export for"), style = MaterialTheme.typography.labelLarge)
+        Text("Przypomnij, gdy nie było eksportu przez", style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(7, 14, 30, 0).forEach { days ->
                 FilterChip(selected = state.reminderDays == days, onClick = {
                     DataBackupStore.setReminderDays(context, days)
                     if (days == 0) DataBackupReminder.cancel(context)
-                }, label = { Text(if (days == 0) tr("Nie przypominaj", "Never") else tr("$days dni", "$days days")) })
+                }, label = { Text(if (days == 0) "Nie przypominaj" else "$days dni") })
             }
         }
     }
@@ -121,21 +118,18 @@ fun DataBackupCard() {
 
 @Composable
 private fun statusText(state: DataBackupState, running: Boolean): String = when {
-    running -> tr("Eksportuję…", "Exporting…")
-    state.lastSuccessAt > 0L -> tr("Ostatni udany eksport", "Last successful export") + ": " +
+    running -> "Eksportuję…"
+    state.lastSuccessAt > 0L -> "Ostatni udany eksport: " +
         Instant.ofEpochMilli(state.lastSuccessAt).atZone(HistoryCsv.POLAND).format(exportTime)
-    else -> tr("Jeszcze nie eksportowano.", "Not exported yet.")
+    else -> "Jeszcze nie eksportowano."
 }
 
 @Composable
 private fun errorText(state: DataBackupState): String? = when (state.lastError) {
     null -> null
-    DataBackup.NO_ACCESS -> tr("Nie udało się otworzyć pliku. Sprawdź internet, a jeśli to nie pomoże, wybierz „Zmień miejsce”.",
-        "The file could not be opened. Check the internet connection; if that does not help, use \"Change place\".")
-    DataBackup.INTERRUPTED -> tr("Ostatni eksport został przerwany. Plik może być niepełny, wyeksportuj ponownie.",
-        "The last export was interrupted. The file may be incomplete, export again.")
-    else -> tr("Ostatni eksport się nie udał. Plik może być niepełny, wyeksportuj ponownie.",
-        "The last export failed. The file may be incomplete, export again.")
+    DataBackup.NO_ACCESS -> "Nie udało się otworzyć pliku. Sprawdź internet, a jeśli to nie pomoże, wybierz „Zmień miejsce”."
+    DataBackup.INTERRUPTED -> "Ostatni eksport został przerwany. Plik może być niepełny, wyeksportuj ponownie."
+    else -> "Ostatni eksport się nie udał. Plik może być niepełny, wyeksportuj ponownie."
 }
 
 /** Throws when the place does not allow lasting access, because later exports would then fail. */

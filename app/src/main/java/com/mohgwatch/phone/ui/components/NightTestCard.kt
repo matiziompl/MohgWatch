@@ -15,7 +15,6 @@ import androidx.compose.ui.unit.dp
 import com.mohgwatch.core.model.UserSettings
 import com.mohgwatch.phone.data.NightTestManager
 import com.mohgwatch.phone.data.SettingsStore
-import com.mohgwatch.phone.util.tr
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -36,32 +35,30 @@ fun NightTestCard() {
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(tr("Pomiar nocny", "Night measurement"), style = MaterialTheme.typography.titleMedium)
+            Text("Pomiar nocny", style = MaterialTheme.typography.titleMedium)
             if (run != null) {
-                Text(tr("Pomiar trwa od ${nightTestTime(run.startedAtMillis)}", "Running since ${nightTestTime(run.startedAtMillis)}"),
+                Text("Pomiar trwa od ${nightTestTime(run.startedAtMillis)}",
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 Button(onClick = { scope.launch { manager.stop() } }, modifier = Modifier.fillMaxWidth()) {
-                    Text(tr("Zakończ pomiar nocny", "Stop night measurement"))
+                    Text("Zakończ pomiar nocny")
                 }
             } else {
-                Text(tr("Rozpocznij przed snem, zakończ zaraz po przebudzeniu. Nie podłączaj ładowarki, jeśli chcesz porównać zużycie baterii.",
-                    "Start before sleep, stop right after waking up. Leave the charger unplugged to compare battery use."),
+                Text("Rozpocznij przed snem, zakończ zaraz po przebudzeniu. Nie podłączaj ładowarki, jeśli chcesz porównać zużycie baterii.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(onClick = { scope.launch { manager.start() } },
                     enabled = state.ready && settings.isSyncEnabled, modifier = Modifier.fillMaxWidth()) {
-                    Text(tr("Rozpocznij pomiar nocny", "Start night measurement"))
+                    Text("Rozpocznij pomiar nocny")
                 }
             }
-            Text(tr("Zmiana synchronizacji, interwału, stałego wybudzenia lub limitu świeżości przerywa pomiar.",
-                "Changing synchronization, interval, persistent wake lock or freshness limit interrupts the measurement."),
+            Text("Zmiana synchronizacji, interwału, stałego wybudzenia lub limitu świeżości przerywa pomiar.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             state.error?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
             state.lastReport?.let { report ->
                 TextButton(onClick = { showReport = !showReport }) {
-                    Text(if (showReport) tr("Ukryj ostatnie podsumowanie", "Hide last summary")
-                        else tr("Pokaż ostatnie podsumowanie", "Show last summary"))
+                    Text(if (showReport) "Ukryj ostatnie podsumowanie"
+                        else "Pokaż ostatnie podsumowanie")
                 }
                 if (showReport) SelectionContainer { Text(report, style = MaterialTheme.typography.bodySmall) }
             }

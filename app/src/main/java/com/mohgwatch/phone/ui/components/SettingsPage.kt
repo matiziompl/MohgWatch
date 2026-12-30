@@ -10,7 +10,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.mohgwatch.phone.util.tr
 
 /** Shared phone settings frame; the caller supplies only the controls for this page. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -25,7 +24,7 @@ fun SettingsPage(
             title = { Text(title) },
             navigationIcon = {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Wstecz", "Back"))
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Wstecz")
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)

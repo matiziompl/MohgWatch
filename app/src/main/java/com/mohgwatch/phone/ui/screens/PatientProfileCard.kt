@@ -37,7 +37,6 @@ import com.mohgwatch.core.model.UserSettings
 import com.mohgwatch.phone.data.PatientProfile
 import com.mohgwatch.phone.data.SettingsStore
 import com.mohgwatch.phone.ui.components.SettingsCard
-import com.mohgwatch.phone.util.tr
 import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlinx.coroutines.CoroutineScope
@@ -71,17 +70,16 @@ internal fun PatientProfileCard(settings: UserSettings, save: ((UserSettings) ->
     }
 
     SettingsCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(tr("Dane pacjenta", "Patient details"), style = MaterialTheme.typography.titleMedium)
+        Text("Dane pacjenta", style = MaterialTheme.typography.titleMedium)
         Text(
-            tr("Pojawiają się tylko w nagłówku raportu PDF (Ustawienia → Eksport danych). Nie są wysyłane na zegarek.",
-                "Shown only in the PDF report header (Settings → Data export). They are not sent to the watch."),
+            "Pojawiają się tylko w nagłówku raportu PDF (Ustawienia → Eksport danych). Nie są wysyłane na zegarek.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         OutlinedTextField(
             value = name,
             onValueChange = { name = it.replace('\n', ' ').take(UserSettings.PATIENT_NAME_MAX_LENGTH) },
-            label = { Text(tr("Imię i nazwisko", "Full name")) },
+            label = { Text("Imię i nazwisko") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
             modifier = Modifier.fillMaxWidth()
@@ -90,11 +88,11 @@ internal fun PatientProfileCard(settings: UserSettings, save: ((UserSettings) ->
             OutlinedButton(onClick = { picking = true }, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Filled.Cake, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text(PatientProfile.formatBirthDate(settings.patientBirthDate).ifEmpty { tr("Ustaw datę urodzenia", "Set birth date") }
-                    .let { if (settings.patientBirthDate.isEmpty()) it else tr("Data urodzenia: $it", "Birth date: $it") })
+                Text(PatientProfile.formatBirthDate(settings.patientBirthDate).ifEmpty { "Ustaw datę urodzenia" }
+                    .let { if (settings.patientBirthDate.isEmpty()) it else "Data urodzenia: $it" })
             }
             if (settings.patientBirthDate.isNotEmpty()) {
-                TextButton(onClick = { save { it.copy(patientBirthDate = "") } }) { Text(tr("Usuń", "Remove")) }
+                TextButton(onClick = { save { it.copy(patientBirthDate = "") } }) { Text("Usuń") }
             }
         }
     }
@@ -121,7 +119,7 @@ internal fun PatientProfileCard(settings: UserSettings, save: ((UserSettings) ->
                     picking = false
                 }) { Text("OK") }
             },
-            dismissButton = { TextButton(onClick = { picking = false }) { Text(tr("Anuluj", "Cancel")) } }
+            dismissButton = { TextButton(onClick = { picking = false }) { Text("Anuluj") } }
         ) { DatePicker(state = state) }
     }
 }

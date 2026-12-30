@@ -29,7 +29,6 @@ import com.mohgwatch.phone.data.NightReadinessStore
 import com.mohgwatch.phone.data.OemChecklist
 import com.mohgwatch.phone.data.ReadinessInputs
 import com.mohgwatch.phone.data.ReadinessIssue
-import com.mohgwatch.phone.util.tr
 import java.text.DateFormat
 import java.util.Date
 
@@ -77,60 +76,57 @@ fun NightReadinessCard(view: NightReadinessView) {
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(tr("Gotowość na noc", "Night readiness"), style = MaterialTheme.typography.titleMedium)
-            ReadinessRow(view.batteryExempt, tr("Wyjątek optymalizacji baterii", "Battery optimization exemption"),
-                tr("Bez niego Android może odciąć internet w uśpieniu.", "Without it Android may cut internet while asleep.")) {
+            Text("Gotowość na noc", style = MaterialTheme.typography.titleMedium)
+            ReadinessRow(view.batteryExempt, "Wyjątek optymalizacji baterii",
+                "Bez niego Android może odciąć internet w uśpieniu.") {
                 openFirst(context,
                     Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}")),
                     Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
             }
-            ReadinessRow(view.exactAlarmsAllowed, tr("Dokładne wybudzenia", "Exact wakeups"),
-                tr("Potrzebne do pobierania co kilka minut.", "Needed to fetch every few minutes.")) {
+            ReadinessRow(view.exactAlarmsAllowed, "Dokładne wybudzenia",
+                "Potrzebne do pobierania co kilka minut.") {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) openFirst(context,
                     Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")))
             }
-            ReadinessRow(view.notificationsAllowed, tr("Powiadomienia", "Notifications"),
-                tr("Bez nich alarmy nie zostaną pokazane.", "Without them alarms cannot be shown.")) {
+            ReadinessRow(view.notificationsAllowed, "Powiadomienia",
+                "Bez nich alarmy nie zostaną pokazane.") {
                 openFirst(context, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
             }
 
             view.checklist.outage?.let { outage ->
                 Text(
-                    tr("Tej nocy telefon był bez internetu: ${outageTime(outage.startMillis)} – ${outageTime(outage.endMillis)}. " +
+                    "Tej nocy telefon był bez internetu: ${outageTime(outage.startMillis)} – ${outageTime(outage.endMillis)}. " +
                         if (view.oemFamily) "Sprawdź „Optymalizację gotowości podczas snu” poniżej." else "Sprawdź ustawienia oszczędzania energii.",
-                        "Last night the phone had no internet: ${outageTime(outage.startMillis)} – ${outageTime(outage.endMillis)}. " +
-                        if (view.oemFamily) "Check “Sleep standby optimization” below." else "Check the power saving settings."),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium
                 )
-                TextButton(onClick = { NightReadinessStore.dismissOutage(context) }) { Text(tr("Rozumiem", "Got it")) }
+                TextButton(onClick = { NightReadinessStore.dismissOutage(context) }) { Text("Rozumiem") }
             }
 
             if (view.oemFamily) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-                Text(tr("OnePlus / OPPO — sprawdź ręcznie", "OnePlus / OPPO — check manually"), style = MaterialTheme.typography.titleSmall)
+                Text("OnePlus / OPPO — sprawdź ręcznie", style = MaterialTheme.typography.titleSmall)
                 Text(
-                    tr("Te ustawienia są niewidoczne dla aplikacji. Zaznacz po sprawdzeniu; po aktualizacji systemu trzeba sprawdzić ponownie.",
-                        "Apps cannot read these settings. Tick them after checking; recheck after a system update."),
+                    "Te ustawienia są niewidoczne dla aplikacji. Zaznacz po sprawdzeniu; po aktualizacji systemu trzeba sprawdzić ponownie.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 ChecklistRow(view.checklist.sleepStandbyOff,
-                    tr("„Optymalizacja gotowości podczas snu” jest wyłączona", "“Sleep standby optimization” is off"),
-                    tr("Ta opcja wyłącza Wi-Fi i dane w nocy.", "This option turns off Wi-Fi and data at night."),
+                    "„Optymalizacja gotowości podczas snu” jest wyłączona",
+                    "Ta opcja wyłącza Wi-Fi i dane w nocy.",
                     { NightReadinessStore.setSleepStandbyOff(context, it) })
                 OutlinedButton(onClick = {
                     openFirst(context, Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS), Intent(Intent.ACTION_POWER_USAGE_SUMMARY))
                 }, modifier = Modifier.fillMaxWidth()) {
-                    Text(tr("Otwórz ustawienia oszczędzania energii", "Open power saving settings"))
+                    Text("Otwórz ustawienia oszczędzania energii")
                 }
                 ChecklistRow(view.checklist.backgroundActivityAllowed,
-                    tr("MohgWatch: „Zezwalaj na aktywność w tle”", "MohgWatch: “Allow background activity”"),
-                    tr("Ustawienia aplikacji → Wykorzystanie baterii.", "App settings → Battery usage."),
+                    "MohgWatch: „Zezwalaj na aktywność w tle”",
+                    "Ustawienia aplikacji → Wykorzystanie baterii.",
                     { NightReadinessStore.setBackgroundActivityAllowed(context, it) })
                 OutlinedButton(onClick = { openFirst(context, appDetails(context)) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(tr("Otwórz ustawienia aplikacji", "Open app settings"))
+                    Text("Otwórz ustawienia aplikacji")
                 }
             }
         }
@@ -168,7 +164,7 @@ private fun ReadinessRow(ok: Boolean, title: String, hint: String, onFix: () -> 
             Text(title, style = MaterialTheme.typography.bodyMedium)
             if (!ok) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
-        if (!ok) TextButton(onClick = onFix) { Text(tr("Napraw", "Fix")) }
+        if (!ok) TextButton(onClick = onFix) { Text("Napraw") }
     }
 }
 

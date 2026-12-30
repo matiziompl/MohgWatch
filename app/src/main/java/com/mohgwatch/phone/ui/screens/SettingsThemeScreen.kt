@@ -27,7 +27,7 @@ import com.mohgwatch.phone.service.DataLayerSender
 import com.mohgwatch.phone.ui.components.SettingsPage
 import com.mohgwatch.phone.ui.theme.resolveAccentTheme
 import com.mohgwatch.phone.ui.theme.themeSwatch
-import com.mohgwatch.phone.util.tr
+import com.mohgwatch.phone.widget.WidgetThemeHelper
 import com.mohgwatch.phone.widget.WidgetUpdateHelper
 import kotlinx.coroutines.launch
 
@@ -56,46 +56,14 @@ fun SettingsThemeScreen(
         ThemeMode.DARK -> true
     }
     val title = when (section) {
-        AppearanceSettingsSection.PHONE -> tr("Wygląd telefonu", "Phone appearance")
-        AppearanceSettingsSection.WIDGETS -> tr("Widżety", "Widgets")
-        AppearanceSettingsSection.STATUS -> tr("Ekran Status", "Status screen")
+        AppearanceSettingsSection.PHONE -> "Wygląd telefonu"
+        AppearanceSettingsSection.WIDGETS -> "Widżety"
+        AppearanceSettingsSection.STATUS -> "Ekran Status"
     }
 
     SettingsPage(title = title, onBack = onBack) {
         when (section) {
             AppearanceSettingsSection.PHONE -> {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
-                        Text(tr("Język", "Language"), style = MaterialTheme.typography.titleMedium)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            listOf(
-                                "system" to tr("Systemowy", "System"),
-                                "en" to tr("Angielski", "English"),
-                                "pl" to tr("Polski", "Polish")
-                            ).forEach { (code, label) ->
-                                FilterChip(
-                                    selected = settings.language == code,
-                                    onClick = {
-                                        scope.launch {
-                                            val newSettings = settingsStore.update { it.copy(language = code) }
-                                            dataLayerSender.sendSettings(newSettings)
-                                        }
-                                    },
-                                    label = { Text(label) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-                    }
-                }
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     shape = RoundedCornerShape(16.dp),
@@ -123,75 +91,38 @@ fun SettingsThemeScreen(
                         }
 
                         Spacer(modifier = Modifier.height(16.dp))
-                        Text("Kolor wiodący", style = MaterialTheme.typography.titleSmall)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        val appThemeOptions = AppTheme.entries.filter { it != AppTheme.MATCH_GLUCOSE }.map { theme ->
-                            ColorOption(
-                                id = theme.name,
-                                label = theme.label,
-                                color = resolveAppThemeColor(theme, settings, isDark)
-                            )
-                        }
-                        ColorSelector(
-                            options = appThemeOptions,
-                            selectedId = settings.appTheme.name,
-                            mode = settings.colorPickerStyle,
-                            onSelect = { selectedName ->
-                                val theme = try { AppTheme.valueOf(selectedName) } catch (e: Exception) { AppTheme.DEFAULT }
-                                scope.launch {
-                                    settingsStore.update { it.copy(appTheme = theme) }
-                                }
+                        EnumColorSelector(
+                            "Kolor wiodący", AppTheme.entries.filter { it != AppTheme.MATCH_GLUCOSE }, settings.appTheme, settings.colorPickerStyle,
+                            label = { it.label }, color = { resolveAppThemeColor(it, settings, isDark) }
+                        ) { choice ->
+                            scope.launch {
+                                settingsStore.update { it.copy(appTheme = choice) }
                             }
-                        )
+                        }
 
                         Spacer(modifier = Modifier.height(16.dp))
-                        Text(tr("Kolor akcentu", "Accent colour"), style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            tr("Przyciski tonalne (np. wyciszanie na ekranie Status), zaznaczone filtry i wskaźnik dolnego paska. „Uzależnij od koloru tła” bierze barwę kolorowego tła, a przy neutralnym tle barwę koloru wiodącego.",
-                                "Tonal buttons (e.g. snooze on the Status screen), selected filters and the bottom bar indicator. “Match background” takes the hue of a coloured background, or the primary colour on a neutral one."),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        val accentOptions = AppTheme.entries.filter { it != AppTheme.MATCH_GLUCOSE }.map { theme ->
-                            ColorOption(
-                                id = theme.name,
-                                label = theme.label,
-                                color = themeSwatch(resolveAccentTheme(theme, settings.appTheme, settings.logBackgroundColor), isDark)
+                        EnumColorSelector(
+                            "Kolor akcentu", AppTheme.entries.filter { it != AppTheme.MATCH_GLUCOSE }, settings.accentTheme, settings.colorPickerStyle,
+                            description = "Przyciski tonalne (np. wyciszanie na ekranie Status), zaznaczone filtry i wskaźnik dolnego paska. „Uzależnij od koloru tła” bierze barwę kolorowego tła, a przy neutralnym tle barwę koloru wiodącego.",
+                            label = { it.label }, color = {
+                                themeSwatch(resolveAccentTheme(it, settings.appTheme, settings.logBackgroundColor), isDark)
                                     ?: resolveAppThemeColor(AppTheme.DEFAULT, settings, isDark)
-                            )
-                        }
-                        ColorSelector(
-                            options = accentOptions,
-                            selectedId = settings.accentTheme.name,
-                            mode = settings.colorPickerStyle,
-                            onSelect = { selectedName ->
-                                val theme = runCatching { AppTheme.valueOf(selectedName) }.getOrDefault(AppTheme.MATCH_BACKGROUND)
-                                scope.launch { settingsStore.update { it.copy(accentTheme = theme) } }
                             }
-                        )
+                        ) { choice ->
+                            scope.launch {
+                                settingsStore.update { it.copy(accentTheme = choice) }
+                            }
+                        }
 
                         Spacer(modifier = Modifier.height(16.dp))
-                        Text("Kolor tła aplikacji", style = MaterialTheme.typography.titleSmall)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        val logBgOptions = LogBgColor.entries.map { bg ->
-                            ColorOption(
-                                id = bg.name,
-                                label = bg.label,
-                                color = resolveLogBgColor(bg)
-                            )
-                        }
-                        ColorSelector(
-                            options = logBgOptions,
-                            selectedId = settings.logBackgroundColor.name,
-                            mode = settings.colorPickerStyle,
-                            onSelect = { selectedName ->
-                                val bg = try { LogBgColor.valueOf(selectedName) } catch (e: Exception) { LogBgColor.WHITE }
-                                scope.launch {
-                                    settingsStore.update { it.copy(logBackgroundColor = bg) }
-                                }
+                        EnumColorSelector(
+                            "Kolor tła aplikacji", LogBgColor.entries, settings.logBackgroundColor, settings.colorPickerStyle,
+                            label = { it.label }, color = { resolveLogBgColor(it) }
+                        ) { choice ->
+                            scope.launch {
+                                settingsStore.update { it.copy(logBackgroundColor = choice) }
                             }
-                        )
+                        }
                     }
                 }
 
@@ -251,23 +182,20 @@ fun SettingsThemeScreen(
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
                         StatusToggle(
-                            title = tr("Usuń nagłówek z zakładki Status", "Hide Status tab header"),
-                            description = tr("Ukrywa tytuł 'Status Glukozy' i dopasowuje układ, aby wszystko mieściło się na ekranie bez przewijania",
-                                "Hides the 'Glucose Status' title so everything fits on screen without scrolling"),
+                            title = "Usuń nagłówek z zakładki Status",
+                            description = "Ukrywa tytuł 'Status Glukozy' i dopasowuje układ, aby wszystko mieściło się na ekranie bez przewijania",
                             checked = settings.hideStatusHeader
                         ) { checked -> scope.launch { settingsStore.update { it.copy(hideStatusHeader = checked) } } }
                         HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
                         StatusToggle(
-                            title = tr("Pokazuj źródło danych", "Show data source"),
-                            description = tr("Nazwa źródła (LibreLinkUp lub xDrip+) nad ostatnim odczytem. Komunikaty o braku danych zawsze ją podają.",
-                                "Source name (LibreLinkUp or xDrip+) above the last reading. Missing-data messages always include it."),
+                            title = "Pokazuj źródło danych",
+                            description = "Nazwa źródła (LibreLinkUp lub xDrip+) nad ostatnim odczytem. Komunikaty o braku danych zawsze ją podają.",
                             checked = settings.showSourceOnStatus
                         ) { checked -> scope.launch { settingsStore.update { it.copy(showSourceOnStatus = checked) } } }
                         HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
                         StatusToggle(
-                            title = tr("Ukryj przycisk „Przerwij wszystkie alerty”", "Hide “Stop all alerts” button"),
-                            description = tr("Przycisk usuwa wszystkie powiadomienia i zatrzymuje dźwięk, także alarmy rozłączenia i braku danych, których wyciszanie nie obejmuje",
-                                "The button clears all notifications and stops sound, including disconnection and missing-data alarms that snoozing does not cover"),
+                            title = "Ukryj przycisk „Przerwij wszystkie alerty”",
+                            description = "Przycisk usuwa wszystkie powiadomienia i zatrzymuje dźwięk, także alarmy rozłączenia i braku danych, których wyciszanie nie obejmuje",
                             checked = settings.hideClearAlertsButton
                         ) { checked -> scope.launch { settingsStore.update { it.copy(hideClearAlertsButton = checked) } } }
                     }
@@ -283,50 +211,26 @@ fun SettingsThemeScreen(
                         Text("Wygląd widżetów", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        Text("Kolor wiodący widżetów", style = MaterialTheme.typography.titleSmall)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        val widgetPrimaryOptions = AppTheme.entries.map { theme ->
-                            ColorOption(
-                                id = theme.name,
-                                label = theme.label,
-                                color = resolveAppThemeColor(theme, settings, isDark)
-                            )
-                        }
-                        ColorSelector(
-                            options = widgetPrimaryOptions,
-                            selectedId = settings.widgetPrimaryTheme.name,
-                            mode = settings.colorPickerStyle,
-                            onSelect = { selectedName ->
-                                val theme = try { AppTheme.valueOf(selectedName) } catch (e: Exception) { AppTheme.DEFAULT }
-                                scope.launch {
-                                    settingsStore.update { it.copy(widgetPrimaryTheme = theme) }
-                                    WidgetUpdateHelper.updateAllWidgets(context)
-                                }
+                        EnumColorSelector(
+                            "Kolor wiodący widżetów", AppTheme.entries, settings.widgetPrimaryTheme, settings.colorPickerStyle,
+                            label = { it.label }, color = { resolveAppThemeColor(it, settings, isDark) }
+                        ) { choice ->
+                            scope.launch {
+                                settingsStore.update { it.copy(widgetPrimaryTheme = choice) }
+                                WidgetUpdateHelper.updateAllWidgets(context)
                             }
-                        )
+                        }
 
                         Spacer(modifier = Modifier.height(16.dp))
-                        Text("Kolor tła widżetów", style = MaterialTheme.typography.titleSmall)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        val widgetBgOptions = WidgetBgColor.entries.map { bg ->
-                            ColorOption(
-                                id = bg.name,
-                                label = bg.label,
-                                color = resolveWidgetBgColor(bg, isDark)
-                            )
-                        }
-                        ColorSelector(
-                            options = widgetBgOptions,
-                            selectedId = settings.widgetBgColor.name,
-                            mode = settings.colorPickerStyle,
-                            onSelect = { selectedName ->
-                                val bg = try { WidgetBgColor.valueOf(selectedName) } catch (e: Exception) { WidgetBgColor.SYSTEM }
-                                scope.launch {
-                                    settingsStore.update { it.copy(widgetBgColor = bg) }
-                                    WidgetUpdateHelper.updateAllWidgets(context)
-                                }
+                        EnumColorSelector(
+                            "Kolor tła widżetów", WidgetBgColor.entries, settings.widgetBgColor, settings.colorPickerStyle,
+                            label = { it.label }, color = { WidgetThemeHelper.surfaceColor(it, isDark) }
+                        ) { choice ->
+                            scope.launch {
+                                settingsStore.update { it.copy(widgetBgColor = choice) }
+                                WidgetUpdateHelper.updateAllWidgets(context)
                             }
-                        )
+                        }
 
                         Spacer(modifier = Modifier.height(16.dp))
                         Text("Kolor stężenia glukozy", style = MaterialTheme.typography.titleSmall)
@@ -370,6 +274,31 @@ fun SettingsThemeScreen(
             }
         }
     }
+}
+
+/** A titled [ColorSelector] for a setting stored as an enum. */
+@Composable
+private fun <T : Enum<T>> EnumColorSelector(
+    title: String,
+    entries: List<T>,
+    selected: T,
+    mode: String,
+    description: String? = null,
+    label: (T) -> String,
+    color: (T) -> Color,
+    onSelect: (T) -> Unit
+) {
+    Text(title, style = MaterialTheme.typography.titleSmall)
+    if (description != null) {
+        Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Spacer(modifier = Modifier.height(8.dp))
+    ColorSelector(
+        options = entries.map { ColorOption(it.name, label(it), color(it)) },
+        selectedId = selected.name,
+        mode = mode,
+        onSelect = { name -> onSelect(entries.first { it.name == name }) }
+    )
 }
 
 @Composable
@@ -512,25 +441,6 @@ fun resolveLogBgColor(bg: LogBgColor): Color = when (bg) {
     LogBgColor.ACID -> Color(0xFFFEF9C3)
 }
 
-fun resolveWidgetBgColor(bg: WidgetBgColor, isDark: Boolean): Color = when (bg) {
-    WidgetBgColor.SYSTEM -> if (isDark) Color(0xFF121318) else Color(0xFFF9F8FE)
-    WidgetBgColor.LIGHT -> Color(0xFFF9F8FE)
-    WidgetBgColor.DARK -> Color(0xFF121318)
-    WidgetBgColor.LIGHT_GRAY -> if (isDark) Color(0xFF475569) else Color(0xFFF1F5F9)
-    WidgetBgColor.GRAY -> if (isDark) Color(0xFF242424) else Color(0xFFE5E7EB)
-    WidgetBgColor.DARK_GRAY -> if (isDark) Color(0xFF1E293B) else Color(0xFF334155)
-    WidgetBgColor.ORANGE -> if (isDark) Color(0xFF431407) else Color(0xFFFFEDD5)
-    WidgetBgColor.LIGHT_BLUE -> if (isDark) Color(0xFF082F49) else Color(0xFFE0F2FE)
-    WidgetBgColor.MONOCHROME -> if (isDark) Color(0xFF111827) else Color(0xFFF3F4F6)
-    WidgetBgColor.PURPLE -> if (isDark) Color(0xFF3B0764) else Color(0xFFF3E8FF)
-    WidgetBgColor.DARK_GREEN -> if (isDark) Color(0xFF052E16) else Color(0xFFDCFCE7)
-    WidgetBgColor.CRIMSON -> if (isDark) Color(0xFF4C0519) else Color(0xFFFFE4E6)
-    WidgetBgColor.VAPOR -> if (isDark) Color(0xFF350035) else Color(0xFFFAE8FF)
-    WidgetBgColor.TIDE -> if (isDark) Color(0xFF042F2E) else Color(0xFFCCFBF1)
-    WidgetBgColor.PULSE -> if (isDark) Color(0xFF2E1065) else Color(0xFFEDE9FE)
-    WidgetBgColor.ACID -> if (isDark) Color(0xFF1F2405) else Color(0xFFFEF9C3)
-}
-
 fun resolveGlucoseColor(key: String, settings: UserSettings, isDark: Boolean): Color = when (key) {
     "theme" -> if (isDark) Color(0xFFF9FAFB) else Color(0xFF111827)
     "light" -> Color(0xFFFFFFFF)
@@ -542,10 +452,10 @@ fun resolveGlucoseColor(key: String, settings: UserSettings, isDark: Boolean): C
         settings.widgetPrimaryTheme.takeUnless { it == AppTheme.MATCH_GLUCOSE } ?: AppTheme.DEFAULT,
         settings, isDark
     )
-    "blue" -> if (isDark) Color(0xFF60A5FA) else Color(0xFF2563EB)
-    "green" -> if (isDark) Color(0xFF4ADE80) else Color(0xFF16A34A)
-    "amber" -> if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
-    "purple" -> if (isDark) Color(0xFFC084FC) else Color(0xFF9333EA)
-    "red" -> if (isDark) Color(0xFFF87171) else Color(0xFFDC2626)
+    "blue" -> themeSwatch(AppTheme.BLUE, isDark)!!
+    "green" -> themeSwatch(AppTheme.GREEN, isDark)!!
+    "amber" -> themeSwatch(AppTheme.AMBER, isDark)!!
+    "purple" -> themeSwatch(AppTheme.PURPLE, isDark)!!
+    "red" -> themeSwatch(AppTheme.RED, isDark)!!
     else -> Color(0xFF10B981) // by_range default (in range)
 }

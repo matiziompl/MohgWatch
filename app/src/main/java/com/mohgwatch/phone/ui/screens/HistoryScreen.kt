@@ -53,7 +53,6 @@ import com.mohgwatch.phone.service.GlucoseSyncState
 import com.mohgwatch.core.model.GlucoseReading
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import com.mohgwatch.phone.util.tr
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -84,7 +83,7 @@ internal fun lastShownMillis(end: Long, dayMode: Boolean): Long = if (dayMode) e
 
 @Composable
 internal fun formatDay(day: LocalDate): String =
-    day.format(DateTimeFormatter.ofPattern("EEEE, dd.MM.yyyy", Locale.forLanguageTag(tr("pl", "en"))))
+    day.format(DateTimeFormatter.ofPattern("EEEE, dd.MM.yyyy", Locale.forLanguageTag("pl")))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -152,19 +151,19 @@ fun HistoryScreen() {
                     },
                     containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                     contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-                ) { Icon(Icons.Filled.Add, tr("Dodaj wstrzyknięcie", "Add injection")) }
+                ) { Icon(Icons.Filled.Add, "Dodaj wstrzyknięcie") }
                 SmallFloatingActionButton(
                     onClick = { journalOpen = true },
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                ) { Icon(Icons.Filled.Menu, tr("Dziennik wstrzyknięć", "Injection log")) }
+                ) { Icon(Icons.Filled.Menu, "Dziennik wstrzyknięć") }
             }
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = {
                 if (dayMode) dayOverride = day.minusDays(1) else endMillis = end - range * HOUR_MS
-            }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, tr("Wcześniej", "Earlier")) }
+            }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Wcześniej") }
             TextButton(onClick = { pickingDay = true }, modifier = Modifier.weight(1f)) {
                 Text(if (dayMode) formatDay(day) else "${formatLocal(start, dayTime)} – ${formatLocal(end, dayTime)}", maxLines = 1)
             }
@@ -174,9 +173,9 @@ fun HistoryScreen() {
                     if (dayMode) dayOverride = day.plusDays(1).takeIf { it < today }
                     else endMillis = (end + range * HOUR_MS).takeIf { it < System.currentTimeMillis() }
                 }
-            ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, tr("Później", "Later")) }
+            ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Później") }
             if (if (dayMode) day != today else endMillis != null) {
-                TextButton(onClick = { if (dayMode) dayOverride = null else endMillis = null }) { Text(tr("Teraz", "Now")) }
+                TextButton(onClick = { if (dayMode) dayOverride = null else endMillis = null }) { Text("Teraz") }
             }
         }
 
@@ -203,7 +202,7 @@ fun HistoryScreen() {
                     if (!dayMode) dayOverride = Instant.ofEpochMilli(end - 1).atZone(historyZone).toLocalDate().takeIf { it < today }
                     chosenRange = DAY_RANGE
                 },
-                label = { RangeLabel(tr("Doba", "Day")) },
+                label = { RangeLabel("Doba") },
                 modifier = Modifier.weight(1f)
             )
         }
@@ -243,7 +242,7 @@ fun HistoryScreen() {
                     }
                 }) { Text("OK") }
             },
-            dismissButton = { TextButton(onClick = { pickingDay = false }) { Text(tr("Anuluj", "Cancel")) } }
+            dismissButton = { TextButton(onClick = { pickingDay = false }) { Text("Anuluj") } }
         ) { DatePicker(state) }
     }
 }
@@ -286,30 +285,30 @@ internal fun InjectionRow(injection: Injection, onEdit: () -> Unit, onDelete: ()
                         overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, tr("Usuń", "Delete")) }
+            IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, "Usuń") }
         }
     }
 }
 
 @Composable
 internal fun injectionSummary(injection: Injection): String = listOfNotNull(
-    "${HistoryCsv.decimal(injection.insulinUnits, 2)} ${tr("j", "u")}",
+    "${HistoryCsv.decimal(injection.insulinUnits, 2)} j",
     injection.carbsGrams?.let { "${HistoryCsv.decimal(it, 2)} g" },
     injection.multiplier?.let { "× ${HistoryCsv.decimal(it, 2)}" }
 ).joinToString(" · ")
 
 @Composable
 internal fun typeLabel(type: InjectionType): String = when (type) {
-    InjectionType.BOLUS -> tr("Bolus", "Bolus")
-    InjectionType.NIGHT -> tr("Bazowa", "Basal")
+    InjectionType.BOLUS -> "Bolus"
+    InjectionType.NIGHT -> "Bazowa"
 }
 
 @Composable
 internal fun mealLabel(meal: MealType): String = when (meal) {
-    MealType.BREAKFAST -> tr("Śniadanie", "Breakfast")
-    MealType.LUNCH -> tr("Obiad", "Lunch")
-    MealType.DINNER -> tr("Kolacja", "Dinner")
-    MealType.SNACK -> tr("Przekąska", "Snack")
+    MealType.BREAKFAST -> "Śniadanie"
+    MealType.LUNCH -> "Obiad"
+    MealType.DINNER -> "Kolacja"
+    MealType.SNACK -> "Przekąska"
 }
 
 /** Chart range chip label, centred because the chips share the chart width. */
@@ -336,8 +335,8 @@ private fun GlucoseHistoryChart(
     val measurer = rememberTextMeasurer()
     val haptics = LocalHapticFeedback.current
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = colors.onSurfaceVariant)
-    val noData = tr("Brak odczytów w tym okresie", "No readings in this period")
-    val unitLabel = tr("j", "u")
+    val noData = "Brak odczytów w tym okresie"
+    val unitLabel = "j"
     val scale = remember(readings, from, to, settings.lowThreshold, settings.highThreshold) {
         ChartScale.of(from, to, readings.map { it.valueMgDl }, settings.lowThreshold, settings.highThreshold)
     }

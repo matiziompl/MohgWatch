@@ -37,7 +37,6 @@ class SettingsStore(private val context: Context) {
         val SHOW_DEMO_BUTTON = booleanPreferencesKey("show_demo_button")
         val APP_THEME = stringPreferencesKey("app_theme")
         val THEME_MODE = stringPreferencesKey("theme_mode")
-        val LANGUAGE = stringPreferencesKey("language")
         val NOTIFY_DISCONNECT = booleanPreferencesKey("notify_disconnect")
         val NOTIFY_OUT_OF_RANGE = booleanPreferencesKey("notify_out_of_range")
         val NOTIFY_STALE_DATA_WATCH = booleanPreferencesKey("notify_stale_data_watch")
@@ -157,7 +156,6 @@ class SettingsStore(private val context: Context) {
             themeMode = prefs[Keys.THEME_MODE]?.let {
                 try { ThemeMode.valueOf(it) } catch (e: Exception) { ThemeMode.SYSTEM }
             } ?: ThemeMode.SYSTEM,
-            language = prefs[Keys.LANGUAGE] ?: "system",
             notifyDisconnect = prefs[Keys.NOTIFY_DISCONNECT] ?: true,
             notifyOutOfRange = prefs[Keys.NOTIFY_OUT_OF_RANGE] ?: true,
             notifyStaleDataWatch = prefs[Keys.NOTIFY_STALE_DATA_WATCH] ?: true,
@@ -251,7 +249,6 @@ class SettingsStore(private val context: Context) {
         prefs[Keys.SHOW_DEMO_BUTTON] = settings.showDemoButton
         prefs[Keys.APP_THEME] = settings.appTheme.name
         prefs[Keys.THEME_MODE] = settings.themeMode.name
-        prefs[Keys.LANGUAGE] = settings.language
         prefs[Keys.NOTIFY_DISCONNECT] = settings.notifyDisconnect
         prefs[Keys.NOTIFY_OUT_OF_RANGE] = settings.notifyOutOfRange
         prefs[Keys.NOTIFY_STALE_DATA_WATCH] = settings.notifyStaleDataWatch

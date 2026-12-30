@@ -25,7 +25,6 @@ import com.mohgwatch.core.model.SoundRepeat
 import com.mohgwatch.core.model.soundRepeat
 import com.mohgwatch.core.model.withSoundRepeat
 import com.mohgwatch.core.model.TrendDirection
-import com.mohgwatch.phone.util.tr
 import com.mohgwatch.core.model.TrendHaptics
 import com.mohgwatch.core.model.TrendVibrationPattern
 import com.mohgwatch.core.model.UserSettings
@@ -353,16 +352,15 @@ fun SettingsNotificationsScreen(
 
                 NotificationSettingsSection.WRIST -> {
                     SettingsCard {
-                        Text(tr("Stałe powiadomienie", "Ongoing notification"), style = MaterialTheme.typography.titleMedium)
+                        Text("Stałe powiadomienie", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            tr("Status zegarka, źródło danych i pozostałe opcje stałego powiadomienia są teraz w Wygląd → Stałe powiadomienie.",
-                                "Watch status, data source and other ongoing-notification options are now in Appearance → Ongoing notification."),
+                            "Status zegarka, źródło danych i pozostałe opcje stałego powiadomienia są teraz w Wygląd → Stałe powiadomienie.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(8.dp))
                         OutlinedButton(onClick = onOpenOngoingNotification) {
-                            Text(tr("Otwórz ustawienia powiadomienia", "Open notification settings"))
+                            Text("Otwórz ustawienia powiadomienia")
                         }
                     }
                     SettingsCard {

@@ -6,7 +6,8 @@ package com.mohgwatch.core.data
 object DataLayerPaths {
     const val GLUCOSE_DATA = "/mohgwatch/glucose"
     const val GLUCOSE_HISTORY = "/mohgwatch/glucose_history"
-    const val SETTINGS = "/mohgwatch/settings"
+    /** The whole UserSettings as one JSON; a new path, so apps with the old field-by-field format ignore it. */
+    const val SETTINGS = "/mohgwatch/settings_v2"
     const val HAPTIC_ALERT = "/mohgwatch/haptic_alert"
     const val WRIST_STATUS = "/mohgwatch/wrist_status"
     const val REQUEST_WRIST_CHECK = "/mohgwatch/request_wrist_check"
@@ -23,6 +24,7 @@ object DataLayerPaths {
         const val HAPTIC_PATTERN = "haptic_pattern"
         const val HAPTIC_PREVIEW = "haptic_preview"
         const val IS_TEST = "is_test"
+        const val SHOW_NOTIFICATION = "show_notification"
         const val MEASUREMENT_TIMESTAMP = "measurement_timestamp"
         const val SENSOR_VALUE = "sensor_value"
         // Glucose
@@ -33,23 +35,7 @@ object DataLayerPaths {
         const val IS_LOW = "is_low"
 
         // Settings
-        const val UNIT = "unit"
-        const val LOW_THRESHOLD = "low_threshold"
-        const val HIGH_THRESHOLD = "high_threshold"
-        const val POLL_INTERVAL = "poll_interval"
-        const val LANGUAGE = "language"
-        const val WATCH_WRIST_NOTIFY_MODE = "watch_wrist_notify_mode"
-        const val WATCH_NOTIFY_OUT_OF_RANGE = "watch_notify_out_of_range"
-        const val NOTIFY_OUT_OF_RANGE = "notify_out_of_range"
-        const val NOTIFY_STALE_DATA_WATCH = "notify_stale_data_watch"
-        const val STALE_DATA_MINUTES = "stale_data_minutes"
-        const val ALERT_LOW_HAPTIC_ENABLED = "alert_low_haptic_enabled"
-        const val ALERT_HIGH_HAPTIC_ENABLED = "alert_high_haptic_enabled"
-        const val TREND_STABLE_ENABLED = "trend_stable_enabled"
-        const val TREND_RISING_PATTERN = "trend_rising_pattern"
-        const val TREND_FALLING_PATTERN = "trend_falling_pattern"
-        const val TREND_STABLE_PATTERN = "trend_stable_pattern"
-        const val SHOW_NOTIFICATION = "show_notification"
+        const val SETTINGS_JSON = "settings_json"
 
         // History (arrays)
         const val HISTORY_VALUES = "history_values"

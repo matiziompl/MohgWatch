@@ -9,7 +9,6 @@ object WidgetUpdateHelper {
         listOf(
             MohgWatchWidget(),
             InjectionSitesWidget(),
-            CombinedWidget(),
             DoseWidget(),
             GlucoseDoseSitesWidget(),
             DashboardWidget(),

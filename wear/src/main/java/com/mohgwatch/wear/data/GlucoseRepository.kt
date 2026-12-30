@@ -18,10 +18,6 @@ class GlucoseRepository(context: Context) {
     private val database = GlucoseDatabase.getInstance(context)
     private val dao = database.glucoseDao()
 
-    companion object {
-        private const val TWELVE_HOURS_MS = 12 * 60 * 60 * 1000L
-    }
-
     /** Obserwuj dwa najnowsze odczyty, najnowszy pierwszy (Flow) */
     fun observeLatestTwo(): Flow<List<GlucoseReading>> =
         dao.observeLatestTwo().map { rows -> rows.map { it.toGlucoseReading() } }
@@ -30,11 +26,9 @@ class GlucoseRepository(context: Context) {
     suspend fun getLatest(): GlucoseReading? =
         dao.getLatest()?.toGlucoseReading()
 
-    /** Pobierz odczyty z ostatnich 12h */
-    suspend fun getLast12Hours(): List<GlucoseReading> {
-        val since = System.currentTimeMillis() - TWELVE_HOURS_MS
-        return dao.getReadingsSince(since).map { it.toGlucoseReading() }
-    }
+    /** Readings from [since] on, oldest first */
+    suspend fun getReadingsSince(since: Long): List<GlucoseReading> =
+        dao.getReadingsSince(since).map { it.toGlucoseReading() }
 
     /** Zapisz pojedynczy odczyt */
     suspend fun insertReading(reading: GlucoseReading) {

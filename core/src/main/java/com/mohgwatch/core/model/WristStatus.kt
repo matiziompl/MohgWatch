@@ -1,9 +1,9 @@
 package com.mohgwatch.core.model
 
-enum class WristStatus(val polishLabel: String, val englishLabel: String) {
-    ON_WRIST("Na ręku", "On wrist"),
-    OFF_WRIST("Zdjęty", "Off wrist"),
-    UNKNOWN("Brak danych", "No data");
+enum class WristStatus(val label: String) {
+    ON_WRIST("Na ręku"),
+    OFF_WRIST("Zdjęty"),
+    UNKNOWN("Brak danych");
 
     fun at(timestamp: Long, nowMillis: Long): WristStatus =
         if (GlucoseAlertPolicy.hasRecentWristStatus(timestamp, nowMillis)) this else UNKNOWN

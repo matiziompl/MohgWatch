@@ -27,53 +27,52 @@ import androidx.compose.ui.unit.dp
 import com.mohgwatch.phone.BuildConfig
 import com.mohgwatch.phone.ui.components.NightTestCard
 import com.mohgwatch.phone.ui.navigation.Screen
-import com.mohgwatch.phone.util.tr
 
 @Composable
 fun SettingsScreen(onNavigate: (Screen) -> Unit) {
-    SettingsMenu(tr("Ustawienia", "Settings"), listOf(
-        MenuGroup(tr("Cukrzyca", "Diabetes"), listOf(
-            MenuDestination(Screen.SettingsDiabetes, tr("Glukoza i progi", "Glucose and thresholds"), tr("Jednostka i progi alarmowe", "Unit and alarm thresholds"), Icons.Filled.WaterDrop),
-            MenuDestination(Screen.SettingsDoses, tr("Dawki i miejsca wkłuć", "Doses and injection sites"), tr("Dzisiejsze dawki i sugerowane miejsca", "Today's doses and suggested sites"), Icons.Filled.MedicalServices),
-            MenuDestination(Screen.SettingsInjections, tr("Wstrzyknięcia", "Injections"), tr("Pokrętła, krok pena i kolejka posiłków", "Wheels, pen step and meal cycle"), Icons.Filled.Vaccines))),
-        MenuGroup(tr("Działanie w tle", "Background"), listOf(
-            MenuDestination(Screen.SettingsSync, tr("Synchronizacja i bateria", "Sync and battery"), tr("Interwał, gotowość na noc i uprawnienia Androida", "Interval, night readiness and Android permissions"), Icons.Filled.Sync))),
-        MenuGroup(tr("Wygląd", "Appearance"), listOf(
-            MenuDestination(Screen.SettingsTheme, tr("Telefon", "Phone"), tr("Język, motyw i kolory", "Language, theme and colors"), Icons.Filled.Palette),
-            MenuDestination(Screen.SettingsWidgets, tr("Widżety", "Widgets"), tr("Kolory widżetów i wartości glukozy", "Widget and glucose colors"), Icons.Filled.Widgets),
-            MenuDestination(Screen.SettingsHome, tr("Karta Główna", "Home tab"), tr("Zakładka, wykres, linie wstrzyknięć i pomocnicze", "Tab, chart, injection and guide lines"), Icons.Filled.Home),
-            MenuDestination(Screen.SettingsStatus, tr("Status", "Status"), tr("Nagłówek i przyciski ekranu Status", "Status screen header and buttons"), Icons.Filled.Dashboard),
-            MenuDestination(Screen.SettingsOngoingNotification, tr("Stałe powiadomienie", "Ongoing notification"), tr("Odczyt w tytule, delta, zegarek i wykres", "Reading as title, delta, watch and chart"), Icons.Filled.NotificationsActive))),
-        MenuGroup(tr("Konto", "Account"), listOf(
-            MenuDestination(Screen.SettingsAccount, tr("Profil", "Profile"), tr("Dane pacjenta, źródło danych, konto, eksport i import ustawień", "Patient details, data source, account, settings export and import"), Icons.Filled.Person),
-            MenuDestination(Screen.SettingsExport, tr("Eksport danych", "Data export"), tr("Automatyczny eksport, raport PDF i pliki CSV", "Automatic export, PDF report and CSV files"), Icons.Filled.Description))),
-        MenuGroup(tr("Diagnostyka", "Diagnostics"), listOf(
-            MenuDestination(Screen.Diagnostics, tr("Diagnostyka i testy", "Diagnostics and tests"), tr("Pomiar nocny, logi, testy i symulacje", "Night measurement, logs, tests and simulations"), Icons.Filled.Science)))
-    ), onNavigate, footer = "${tr("Wersja", "Version")} v${BuildConfig.VERSION_NAME}", sourceCodeUrl = SOURCE_CODE_URL)
+    SettingsMenu("Ustawienia", listOf(
+        MenuGroup("Cukrzyca", listOf(
+            MenuDestination(Screen.SettingsDiabetes, "Glukoza i progi", "Jednostka i progi alarmowe", Icons.Filled.WaterDrop),
+            MenuDestination(Screen.SettingsDoses, "Dawki i miejsca wkłuć", "Dzisiejsze dawki i sugerowane miejsca", Icons.Filled.MedicalServices),
+            MenuDestination(Screen.SettingsInjections, "Wstrzyknięcia", "Pokrętła, krok pena i kolejka posiłków", Icons.Filled.Vaccines))),
+        MenuGroup("Działanie w tle", listOf(
+            MenuDestination(Screen.SettingsSync, "Synchronizacja i bateria", "Interwał, gotowość na noc i uprawnienia Androida", Icons.Filled.Sync))),
+        MenuGroup("Wygląd", listOf(
+            MenuDestination(Screen.SettingsTheme, "Telefon", "Motyw i kolory", Icons.Filled.Palette),
+            MenuDestination(Screen.SettingsWidgets, "Widżety", "Kolory widżetów i wartości glukozy", Icons.Filled.Widgets),
+            MenuDestination(Screen.SettingsHome, "Karta Główna", "Zakładka, wykres, linie wstrzyknięć i pomocnicze", Icons.Filled.Home),
+            MenuDestination(Screen.SettingsStatus, "Status", "Nagłówek i przyciski ekranu Status", Icons.Filled.Dashboard),
+            MenuDestination(Screen.SettingsOngoingNotification, "Stałe powiadomienie", "Odczyt w tytule, delta, zegarek i wykres", Icons.Filled.NotificationsActive))),
+        MenuGroup("Konto", listOf(
+            MenuDestination(Screen.SettingsAccount, "Profil", "Dane pacjenta, źródło danych, konto, eksport i import ustawień", Icons.Filled.Person),
+            MenuDestination(Screen.SettingsExport, "Eksport danych", "Automatyczny eksport, raport PDF i pliki CSV", Icons.Filled.Description))),
+        MenuGroup("Diagnostyka", listOf(
+            MenuDestination(Screen.Diagnostics, "Diagnostyka i testy", "Pomiar nocny, logi, testy i symulacje", Icons.Filled.Science)))
+    ), onNavigate, footer = "Wersja v${BuildConfig.VERSION_NAME}", sourceCodeUrl = SOURCE_CODE_URL)
 }
 
 @Composable
 fun NotificationsMenuScreen(onNavigate: (Screen) -> Unit) {
-    SettingsMenu(tr("Powiadomienia", "Notifications"), listOf(MenuGroup(null, listOf(
-        MenuDestination(Screen.NotificationGlucose, tr("Alarmy glukozy", "Glucose alarms"), tr("Włączanie alarmów i powiadomień zegarka", "Enable alarms and watch notifications"), Icons.Filled.NotificationsActive),
-        MenuDestination(Screen.NotificationHaptics, tr("Wibracje zegarka", "Watch vibrations"), tr("Niski, wysoki cukier i powrót do zakresu", "Low, high glucose and return to range"), Icons.Filled.Vibration),
-        MenuDestination(Screen.NotificationSounds, tr("Dźwięki telefonu", "Phone sounds"), tr("Wybór dźwięków, głośność i opóźnienie", "Sounds, volume and delay"), Icons.AutoMirrored.Filled.VolumeUp),
-        MenuDestination(Screen.NotificationNight, tr("Tryb nocny", "Night mode"), tr("Godziny nocy i nocne alarmy telefonu", "Night hours and phone alarms"), Icons.Filled.Bedtime),
-        MenuDestination(Screen.NotificationConnection, tr("Brak danych i rozłączenia", "Missing data and disconnections"), tr("Alarmy utraty połączenia i starych pomiarów", "Lost connection and stale reading alarms"), Icons.Filled.WifiOff),
-        MenuDestination(Screen.NotificationWrist, tr("Nadgarstek i wyciszanie", "Wrist and muting"), tr("Zdjęcie zegarka i wyciszanie telefonu", "Watch removal and phone muting"), Icons.Filled.Watch)
+    SettingsMenu("Powiadomienia", listOf(MenuGroup(null, listOf(
+        MenuDestination(Screen.NotificationGlucose, "Alarmy glukozy", "Włączanie alarmów i powiadomień zegarka", Icons.Filled.NotificationsActive),
+        MenuDestination(Screen.NotificationHaptics, "Wibracje zegarka", "Niski, wysoki cukier i powrót do zakresu", Icons.Filled.Vibration),
+        MenuDestination(Screen.NotificationSounds, "Dźwięki telefonu", "Wybór dźwięków, głośność i opóźnienie", Icons.AutoMirrored.Filled.VolumeUp),
+        MenuDestination(Screen.NotificationNight, "Tryb nocny", "Godziny nocy i nocne alarmy telefonu", Icons.Filled.Bedtime),
+        MenuDestination(Screen.NotificationConnection, "Brak danych i rozłączenia", "Alarmy utraty połączenia i starych pomiarów", Icons.Filled.WifiOff),
+        MenuDestination(Screen.NotificationWrist, "Nadgarstek i wyciszanie", "Zdjęcie zegarka i wyciszanie telefonu", Icons.Filled.Watch)
     ))), onNavigate)
 }
 
 /** One place for everything that checks the app: overnight measurement, logs, tests and simulations. */
 @Composable
 fun DiagnosticsMenuScreen(onBack: () -> Unit, onNavigate: (Screen) -> Unit) {
-    SettingsMenu(tr("Diagnostyka i testy", "Diagnostics and tests"), listOf(
-        MenuGroup(tr("Diagnostyka", "Diagnostics"), listOf(
-            MenuDestination(Screen.Logs, tr("Logi i diagnostyka", "Logs and diagnostics"), tr("Historia, kopiowanie raportu i eksport", "History, copy report and export"), Icons.AutoMirrored.Filled.List))),
-        MenuGroup(tr("Testy i symulacje", "Tests and simulations"), listOf(
-            MenuDestination(Screen.SettingsTestSounds, tr("Testy dźwięków telefonu", "Phone sound tests"), tr("Niski, wysoki cukier i rozłączenie: dzień oraz noc", "Low, high glucose and disconnection: day and night"), Icons.AutoMirrored.Filled.VolumeUp),
-            MenuDestination(Screen.SettingsTestWatch, tr("Testy zegarka", "Watch tests"), tr("Podgląd wzorów wibracji i stan nadgarstka", "Vibration pattern previews and wrist status"), Icons.Filled.Vibration),
-            MenuDestination(Screen.SettingsTestSimulation, tr("Symulacja pomiarów i Demo", "Reading simulation and Demo"), tr("Własna wartość glukozy lub dane demonstracyjne", "Custom glucose value or demonstration data"), Icons.Filled.Science)))
+    SettingsMenu("Diagnostyka i testy", listOf(
+        MenuGroup("Diagnostyka", listOf(
+            MenuDestination(Screen.Logs, "Logi i diagnostyka", "Historia, kopiowanie raportu i eksport", Icons.AutoMirrored.Filled.List))),
+        MenuGroup("Testy i symulacje", listOf(
+            MenuDestination(Screen.SettingsTestSounds, "Testy dźwięków telefonu", "Niski, wysoki cukier i rozłączenie: dzień oraz noc", Icons.AutoMirrored.Filled.VolumeUp),
+            MenuDestination(Screen.SettingsTestWatch, "Testy zegarka", "Podgląd wzorów wibracji i stan nadgarstka", Icons.Filled.Vibration),
+            MenuDestination(Screen.SettingsTestSimulation, "Symulacja pomiarów i Demo", "Własna wartość glukozy lub dane demonstracyjne", Icons.Filled.Science)))
     ), onNavigate, onBack, top = { NightTestCard() })
 }
 
@@ -92,7 +91,7 @@ private fun SettingsMenu(title: String, groups: List<MenuGroup>, onNavigate: (Sc
             title = { Text(title) },
             navigationIcon = {
                 if (onBack != null) IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Wstecz", "Back"))
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Wstecz")
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -153,7 +152,7 @@ private fun SettingsMenu(title: String, groups: List<MenuGroup>, onNavigate: (Sc
                                 }
                             },
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text(tr("Kod źródłowy na GitHubie", "Source code on GitHub")) }
+                        ) { Text("Kod źródłowy na GitHubie") }
                     }
                 }
             }

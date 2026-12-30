@@ -1,9 +1,7 @@
 package com.mohgwatch.wear.service
 
-import android.content.ComponentName
 import android.util.Log
 import androidx.wear.tiles.TileService
-import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.DataMapItem
@@ -94,7 +92,7 @@ class DataLayerListenerService : WearableListenerService() {
             WatchStaleDataMonitor.refresh(this@DataLayerListenerService)
 
             // Aktualizuj komplikacje i Tile
-            requestComplicationUpdate()
+            requestComplicationUpdates(this@DataLayerListenerService)
             requestTileUpdate()
         }
     }
@@ -136,56 +134,17 @@ class DataLayerListenerService : WearableListenerService() {
     }
 
     private fun handleSettings(event: DataEvent) {
-        val dataMap = DataMapItem.fromDataItem(event.dataItem).dataMap
-        
-        val newSettings = UserSettings(
-            unit = GlucoseUnit.valueOf(dataMap.getString(DataLayerPaths.Keys.UNIT) ?: GlucoseUnit.MG_DL.name),
-            lowThreshold = dataMap.getFloat(DataLayerPaths.Keys.LOW_THRESHOLD),
-            highThreshold = dataMap.getFloat(DataLayerPaths.Keys.HIGH_THRESHOLD),
-            pollIntervalMinutes = dataMap.getInt(DataLayerPaths.Keys.POLL_INTERVAL),
-            language = dataMap.getString(DataLayerPaths.Keys.LANGUAGE) ?: "system",
-            watchWristNotifyMode = dataMap.getString(DataLayerPaths.Keys.WATCH_WRIST_NOTIFY_MODE) ?: "both",
-            watchNotifyOutOfRange = dataMap.getBoolean(DataLayerPaths.Keys.WATCH_NOTIFY_OUT_OF_RANGE, false),
-            notifyOutOfRange = dataMap.getBoolean(DataLayerPaths.Keys.NOTIFY_OUT_OF_RANGE, true),
-            alertLowHapticEnabled = dataMap.getBoolean(DataLayerPaths.Keys.ALERT_LOW_HAPTIC_ENABLED, true),
-            alertHighHapticEnabled = dataMap.getBoolean(DataLayerPaths.Keys.ALERT_HIGH_HAPTIC_ENABLED, true),
-            notifyStaleDataWatch = dataMap.getBoolean(DataLayerPaths.Keys.NOTIFY_STALE_DATA_WATCH, true),
-            staleDataMinutes = dataMap.getInt(DataLayerPaths.Keys.STALE_DATA_MINUTES, 10).coerceIn(1, 60),
-            trendStableEnabled = dataMap.getBoolean(DataLayerPaths.Keys.TREND_STABLE_ENABLED, false),
-            trendRisingPattern = TrendVibrationPattern.fromName(dataMap.getString(DataLayerPaths.Keys.TREND_RISING_PATTERN)),
-            trendFallingPattern = TrendVibrationPattern.fromName(dataMap.getString(DataLayerPaths.Keys.TREND_FALLING_PATTERN)),
-            trendStablePattern = TrendVibrationPattern.fromName(dataMap.getString(DataLayerPaths.Keys.TREND_STABLE_PATTERN))
-        )
-
+        val json = DataMapItem.fromDataItem(event.dataItem).dataMap.getString(DataLayerPaths.Keys.SETTINGS_JSON) ?: return
+        // Unreadable JSON throws here and onDataChanged logs it, so the stored settings stay unchanged.
+        val newSettings = UserSettings.fromJson(json)
         Log.d(TAG, "Odebrano ustawienia: unit=${newSettings.unit}")
-        
+
         val settingsStore = com.mohgwatch.wear.data.WearSettingsStore(this)
         scope.launch {
             settingsStore.saveSettings(newSettings)
-            requestComplicationUpdate()
+            requestComplicationUpdates(this@DataLayerListenerService)
             WatchStaleDataMonitor.refresh(this@DataLayerListenerService)
             requestTileUpdate()
-        }
-    }
-
-    private fun requestComplicationUpdate() {
-        try {
-            val services = listOf(
-                GlucoseTrendWhiteComplicationService::class.java,
-                GlucoseAndTrendComplicationService::class.java,
-                GlucoseWhiteComplicationService::class.java,
-                TrendWhiteComplicationService::class.java
-            )
-            
-            services.forEach { serviceClass ->
-                val requester = ComplicationDataSourceUpdateRequester.create(
-                    this,
-                    ComponentName(this, serviceClass)
-                )
-                requester.requestUpdateAll()
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Błąd aktualizacji komplikacji", e)
         }
     }
 

@@ -19,7 +19,6 @@ import com.mohgwatch.phone.data.SettingsStore
 import com.mohgwatch.phone.service.DataLayerSender
 import com.mohgwatch.phone.ui.theme.GlucoseHigh
 import com.mohgwatch.phone.ui.theme.GlucoseLow
-import com.mohgwatch.phone.util.tr
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 

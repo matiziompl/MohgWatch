@@ -28,7 +28,6 @@ import com.mohgwatch.phone.data.Diagnostics
 import com.mohgwatch.phone.ui.components.SettingsCard
 import com.mohgwatch.phone.ui.components.XDripInstructions
 import com.mohgwatch.phone.ui.components.XDripStatusPanel
-import com.mohgwatch.phone.util.tr
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
@@ -164,10 +163,9 @@ fun SettingsAccountScreen(onBack: () -> Unit, onNavigateToLogin: () -> Unit) {
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(20.dp)) {
-                        Text(tr("Źródło danych", "Data source"), style = MaterialTheme.typography.titleMedium)
+                        Text("Źródło danych", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            tr("Wybierz ręcznie, skąd MohgWatch bierze odczyty. Aplikacja nie przełącza źródeł sama, żeby nie ukryć awarii jednego z nich.",
-                                "Choose where MohgWatch gets readings. The app never switches sources by itself, so an outage of one cannot be hidden."),
+                            "Wybierz ręcznie, skąd MohgWatch bierze odczyty. Aplikacja nie przełącza źródeł sama, żeby nie ukryć awarii jednego z nich.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -197,11 +195,11 @@ fun SettingsAccountScreen(onBack: () -> Unit, onNavigateToLogin: () -> Unit) {
                                 RadioButton(selected = selected, onClick = null)
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Column {
-                                    Text(if (option == DataSource.XDRIP) tr("xDrip+ (lokalnie)", "xDrip+ (local)") else option.displayName,
+                                    Text(if (option == DataSource.XDRIP) "xDrip+ (lokalnie)" else option.displayName,
                                         style = MaterialTheme.typography.bodyLarge)
                                     Text(
-                                        if (option == DataSource.XDRIP) tr("Odczyty z aplikacji xDrip+ na tym telefonie", "Readings from xDrip+ on this phone")
-                                        else tr("Odczyty z serwera LibreLinkUp (konto obserwującego)", "Readings from the LibreLinkUp server (follower account)"),
+                                        if (option == DataSource.XDRIP) "Odczyty z aplikacji xDrip+ na tym telefonie"
+                                        else "Odczyty z serwera LibreLinkUp (konto obserwującego)",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -219,7 +217,7 @@ fun SettingsAccountScreen(onBack: () -> Unit, onNavigateToLogin: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
-                    Text(tr("Konto LibreLinkUp", "LibreLinkUp account"), style = MaterialTheme.typography.titleMedium)
+                    Text("Konto LibreLinkUp", style = MaterialTheme.typography.titleMedium)
                     Spacer(modifier = Modifier.height(4.dp))
                     if (credentials != null) {
                         Text(

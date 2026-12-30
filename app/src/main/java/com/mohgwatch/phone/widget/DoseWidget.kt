@@ -13,9 +13,6 @@ import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.*
-import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextStyle
 import com.mohgwatch.core.model.UserSettings
 import com.mohgwatch.phone.MainActivity
 import com.mohgwatch.phone.data.SettingsStore
@@ -35,11 +32,6 @@ class DoseWidget : GlanceAppWidget() {
         val surfaceColor = WidgetThemeHelper.surface(settings.widgetBgColor)
         val primaryColor = WidgetThemeHelper.primary(settings.widgetPrimaryTheme, null, settings)
 
-        val b = settings.doseBreakfast.ifBlank { "—" }
-        val l = settings.doseLunch.ifBlank { "—" }
-        val d = settings.doseDinner.ifBlank { "—" }
-        val n = settings.doseNight.ifBlank { "—" }
-
         Column(
             modifier = GlanceModifier
                 .fillMaxSize()
@@ -49,19 +41,7 @@ class DoseWidget : GlanceAppWidget() {
             verticalAlignment = Alignment.CenterVertically,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            val lines = listOf("Ś: $b", "O: $l", "K: $d", "B: $n")
-            Spacer(modifier = GlanceModifier.defaultWeight())
-            lines.forEach { line ->
-                Text(
-                    text = line,
-                    style = TextStyle(
-                        color = primaryColor,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                )
-                Spacer(modifier = GlanceModifier.defaultWeight())
-            }
+            DoseLines(settings, primaryColor, 22.sp)
         }
     }
 }

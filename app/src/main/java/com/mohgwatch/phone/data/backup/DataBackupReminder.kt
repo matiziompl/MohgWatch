@@ -8,9 +8,7 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import com.mohgwatch.phone.MainActivity
 import com.mohgwatch.phone.R
-import com.mohgwatch.phone.data.SettingsStore
 import com.mohgwatch.phone.data.history.HistoryCsv
-import com.mohgwatch.phone.util.trStr
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 
@@ -21,20 +19,16 @@ object DataBackupReminder {
     private val date = DateTimeFormatter.ofPattern("dd.MM.yyyy")
 
     suspend fun show(context: Context, state: DataBackupState) {
-        val lang = SettingsStore(context).getSettings().language
-        val title = trStr(lang, "Wyeksportuj dane MohgWatch", "Export your MohgWatch data")
+        val title = "Wyeksportuj dane MohgWatch"
         val last = state.lastSuccessAt.takeIf { it > 0L }?.let { Instant.ofEpochMilli(it).atZone(HistoryCsv.POLAND).format(date) }
         val text = when {
-            state.uri != null && state.lastError != null -> trStr(lang,
-                "Automatyczny eksport się nie udaje. Dotknij, aby sprawdzić przyczynę.",
-                "The automatic export keeps failing. Tap to see why.")
-            last == null -> trStr(lang, "Dane nie były jeszcze eksportowane. Dotknij, aby wybrać miejsce, np. Dysk Google.",
-                "Your data has not been exported yet. Tap to choose a place, e.g. Google Drive.")
-            else -> trStr(lang, "Ostatni eksport: $last. Dotknij, aby zrobić nowy.", "Last export: $last. Tap to make a new one.")
+            state.uri != null && state.lastError != null -> "Automatyczny eksport się nie udaje. Dotknij, aby sprawdzić przyczynę."
+            last == null -> "Dane nie były jeszcze eksportowane. Dotknij, aby wybrać miejsce, np. Dysk Google."
+            else -> "Ostatni eksport: $last. Dotknij, aby zrobić nowy."
         }
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL_ID,
-            trStr(lang, "Przypomnienia o eksporcie danych", "Data export reminders"), NotificationManager.IMPORTANCE_LOW))
+            "Przypomnienia o eksporcie danych", NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(context, NOTIFICATION_ID,
             Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_EXPORT, true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),

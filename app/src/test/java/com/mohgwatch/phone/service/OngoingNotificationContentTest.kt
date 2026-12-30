@@ -12,7 +12,7 @@ import org.junit.Test
 
 class OngoingNotificationContentTest {
     private val now = 1_800_000_000_000L
-    private val pl = UserSettings(language = "pl")
+    private val pl = UserSettings()
     private fun reading(value: Float, minutesAgo: Long, trend: TrendArrow = TrendArrow.STABLE) =
         GlucoseReading(value, trend, now - minutesAgo * 60_000, false, false)
 
@@ -72,11 +72,11 @@ class OngoingNotificationContentTest {
             settings = pl.copy(showWristStatusInNotification = false)).text)
     }
 
-    @Test fun `xDrip source and english texts`() {
-        val content = build(settings = UserSettings(language = "en", dataSource = DataSource.XDRIP), latest = null, previous = null,
+    @Test fun `xDrip source without any reading`() {
+        val content = build(settings = UserSettings(dataSource = DataSource.XDRIP), latest = null, previous = null,
             wrist = WristStatus.UNKNOWN)
-        assertEquals("No data", content.title)
-        assertEquals("No watch data", content.text)
+        assertEquals("Brak danych", content.title)
+        assertEquals("Brak danych z zegarka", content.text)
         assertEquals("xDrip+", content.subText)
     }
 }

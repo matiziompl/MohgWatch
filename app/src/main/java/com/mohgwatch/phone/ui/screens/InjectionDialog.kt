@@ -28,7 +28,6 @@ import com.mohgwatch.phone.data.history.InjectionField
 import com.mohgwatch.phone.data.history.InjectionForm
 import com.mohgwatch.phone.data.history.InjectionType
 import com.mohgwatch.phone.data.history.MealType
-import com.mohgwatch.phone.util.tr
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -86,9 +85,9 @@ fun InjectionDialog(
     com.mohgwatch.phone.ui.components.FullScreenDialog(onDismiss) {
         Column(Modifier.fillMaxSize().imePadding()) {
             Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, tr("Zamknij", "Close")) }
+                IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "Zamknij") }
                 Text(
-                    if (initial.id == 0L) tr("Nowe wstrzyknięcie", "New injection") else tr("Edytuj wstrzyknięcie", "Edit injection"),
+                    if (initial.id == 0L) "Nowe wstrzyknięcie" else "Edytuj wstrzyknięcie",
                     style = MaterialTheme.typography.titleLarge
                 )
             }
@@ -112,14 +111,14 @@ fun InjectionDialog(
                             update(field) { InjectionForm.withMeal(it, meal, mealMultipliers) }
                             errors = errors - InjectionField.MULTIPLIER
                         }
-                        InjectionField.CARBS -> NumberField(draft.carbs, tr("Węglowodany", "Carbohydrates"), "g", errors[field], field) {
+                        InjectionField.CARBS -> NumberField(draft.carbs, "Węglowodany", "g", errors[field], field) {
                             text -> update(field) { it.copy(carbs = text) }
                         }
                         InjectionField.INSULIN -> InsulinField(draft.insulin, hint?.units ?: basalHint,
                             when {
-                                hint != null -> hintExplanation(hint, step, tr("j", "u"))
+                                hint != null -> hintExplanation(hint, step, "j")
                                 basalHint != null && draft.insulin.isBlank() ->
-                                    tr("Dawka bazowa z Ustawień → Dawki.", "Basal dose from Settings → Doses.")
+                                    "Dawka bazowa z Ustawień → Dawki."
                                 else -> null
                             },
                             hintTooLarge, errors[field],
@@ -127,15 +126,15 @@ fun InjectionDialog(
                             onAccept = { units -> update(field) { InjectionForm.accept(it, units) } },
                             onChange = { text -> update(field) { it.copy(insulin = text) } })
                         InjectionField.MULTIPLIER -> if (multiplierWheel) {
-                            TapField(draft.multiplier, tr("Aktualny mnożnik", "Current multiplier"),
+                            TapField(draft.multiplier, "Aktualny mnożnik",
                                 errors[field]?.let { errorText(field, it) }) { picker = Picker.MULTIPLIER }
-                        } else NumberField(draft.multiplier, tr("Aktualny mnożnik", "Current multiplier"), null, errors[field], field) {
+                        } else NumberField(draft.multiplier, "Aktualny mnożnik", null, errors[field], field) {
                             text -> update(field) { it.copy(multiplier = text) }
                         }
                         InjectionField.NOTE -> OutlinedTextField(
                             value = draft.note,
                             onValueChange = { text -> update(field) { it.copy(note = text) } },
-                            label = { Text(tr("Notatka", "Note")) },
+                            label = { Text("Notatka") },
                             isError = errors[field] != null,
                             supportingText = errors[field]?.let { { Text(errorText(field, it)) } },
                             minLines = 3,
@@ -145,12 +144,12 @@ fun InjectionDialog(
                 }
                 // Right under the last field, scrolling with the form, so the system bars can never cover it.
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                    TextButton(onClick = onDismiss) { Text(tr("Anuluj", "Cancel")) }
+                    TextButton(onClick = onDismiss) { Text("Anuluj") }
                     Button(onClick = {
                         val result = InjectionForm.validate(draft, System.currentTimeMillis())
                         errors = result.errors
                         result.injection?.let(onSave)
-                    }) { Text(tr("Zapisz", "Save")) }
+                    }) { Text("Zapisz") }
                 }
             }
         }
@@ -174,9 +173,9 @@ fun InjectionDialog(
                             }
                         }
                         picker = then
-                    }) { Text(if (then != null) tr("Dalej", "Next") else "OK") }
+                    }) { Text(if (then != null) "Dalej" else "OK") }
                 },
-                dismissButton = { TextButton(onClick = { picker = null }) { Text(tr("Anuluj", "Cancel")) } }
+                dismissButton = { TextButton(onClick = { picker = null }) { Text("Anuluj") } }
             ) { DatePicker(state) }
         }
         Picker.TIME -> {
@@ -193,8 +192,8 @@ fun InjectionDialog(
             val values = remember(penStep) { InjectionForm.stepValues(penStep, InjectionForm.INSULIN_RANGE.endInclusive) }
             val start = InjectionForm.parseDecimal(draft.insulin) ?: hint?.units
                 ?: basalHint ?: 1.0
-            WheelDialog(tr("Insulina", "Insulin"),
-                listOf(WheelSpec(values, InjectionForm.wheelIndex(penStep, InjectionForm.INSULIN_RANGE.endInclusive, start), tr("j", "u"))),
+            WheelDialog("Insulina",
+                listOf(WheelSpec(values, InjectionForm.wheelIndex(penStep, InjectionForm.INSULIN_RANGE.endInclusive, start), "j")),
                 onDismiss = { picker = null }) { picked ->
                 picker = null
                 update(InjectionField.INSULIN) { it.copy(insulin = values[picked[0]]) }
@@ -218,11 +217,11 @@ private fun DateTimeField(timestamp: Long, error: FieldError?, onPick: (Picker) 
         value = Instant.ofEpochMilli(timestamp).atZone(zone).format(fullDateTime),
         onValueChange = {},
         readOnly = true,
-        label = { Text(tr("Data i godzina", "Date and time")) },
+        label = { Text("Data i godzina") },
         trailingIcon = {
             Row {
-                IconButton(onClick = { onPick(Picker.TIME) }) { Icon(Icons.Filled.Schedule, tr("Wybierz godzinę", "Pick time")) }
-                IconButton(onClick = { onPick(Picker.DATE) }) { Icon(Icons.Filled.Event, tr("Wybierz datę", "Pick date")) }
+                IconButton(onClick = { onPick(Picker.TIME) }) { Icon(Icons.Filled.Schedule, "Wybierz godzinę") }
+                IconButton(onClick = { onPick(Picker.DATE) }) { Icon(Icons.Filled.Event, "Wybierz datę") }
             }
         },
         isError = error != null,
@@ -256,13 +255,13 @@ internal fun TapField(value: String, label: String, error: String?, modifier: Mo
 @Composable
 private fun MealField(meal: MealType?, onSelect: (MealType?) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    val none = tr("Brak", "None")
+    val none = "Brak"
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
             value = meal?.let { mealLabel(it) } ?: none,
             onValueChange = {},
             readOnly = true,
-            label = { Text(tr("Typ posiłku", "Meal")) },
+            label = { Text("Typ posiłku") },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
             modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth()
         )
@@ -321,7 +320,7 @@ private fun InsulinField(
     LaunchedEffect(interaction) {
         interaction.interactions.collect { if (it is PressInteraction.Release) openWheel?.invoke() }
     }
-    val unit = tr("j", "u")
+    val unit = "j"
     // The hint is offered only while the field is empty.
     val offered = hint?.takeIf { value.isBlank() }
     val showHint = offered != null
@@ -330,7 +329,7 @@ private fun InsulinField(
         OutlinedTextField(
             value = value,
             onValueChange = onChange,
-            label = { Text(if (showHint) tr("Insulina (podpowiedź $hintValue $unit)", "Insulin (hint $hintValue $unit)") else tr("Insulina", "Insulin")) },
+            label = { Text(if (showHint) "Insulina (podpowiedź $hintValue $unit)" else "Insulina") },
             placeholder = if (showHint) { { Text(hintValue.orEmpty()) } } else null,
             suffix = { Text(unit) },
             isError = error != null,
@@ -338,8 +337,7 @@ private fun InsulinField(
                 error != null -> { { Text(errorText(InjectionField.INSULIN, error)) } }
                 explanation != null -> { { Text(explanation) } }
                 hintTooLarge -> { {
-                    Text(tr("Brak podpowiedzi: wynik przekracza 100 j. Sprawdź węglowodany i mnożnik.",
-                        "No hint: the result exceeds 100 u. Check the carbohydrates and the multiplier."),
+                    Text("Brak podpowiedzi: wynik przekracza 100 j. Sprawdź węglowodany i mnożnik.",
                         color = MaterialTheme.colorScheme.error)
                 } }
                 else -> null
@@ -352,7 +350,7 @@ private fun InsulinField(
         )
         if (offered != null) {
             FilledTonalButton(onClick = { onAccept(offered) }, modifier = Modifier.padding(top = 8.dp)) {
-                Text(tr("Użyj", "Use"))
+                Text("Użyj")
             }
         }
     }
@@ -360,26 +358,25 @@ private fun InsulinField(
 
 @Composable
 private fun hintExplanation(hint: BolusSuggestion, step: Float, unit: String): String {
-    val base = "${HistoryCsv.decimal(hint.exchanges, 2)} ${tr("WW", "CU")} × ${HistoryCsv.decimal(hint.multiplier, 2)} = " +
+    val base = "${HistoryCsv.decimal(hint.exchanges, 2)} WW × ${HistoryCsv.decimal(hint.multiplier, 2)} = " +
         "${HistoryCsv.decimal(hint.exact, 2)} $unit"
     val rounded = if (hint.units != hint.exact) {
-        " → ${HistoryCsv.decimal(hint.units, 2)} $unit (${tr("krok", "step")} ${HistoryCsv.decimal(step, 1)} $unit)"
+        " → ${HistoryCsv.decimal(hint.units, 2)} $unit (krok ${HistoryCsv.decimal(step, 1)} $unit)"
     } else ""
-    return base + rounded + tr(". Bez korekty i aktywnej insuliny.", ". No correction or active insulin.")
+    return base + rounded + ". Bez korekty i aktywnej insuliny."
 }
 
 @Composable
 private fun errorText(field: InjectionField, error: FieldError): String = when (error) {
-    FieldError.REQUIRED -> tr("Podaj liczbę jednostek.", "Enter the number of units.")
-    FieldError.INVALID_NUMBER -> tr("Wpisz liczbę, np. 6,5 (najwyżej 2 miejsca po przecinku).", "Enter a number, e.g. 6.5 (at most 2 decimals).")
+    FieldError.REQUIRED -> "Podaj liczbę jednostek."
+    FieldError.INVALID_NUMBER -> "Wpisz liczbę, np. 6,5 (najwyżej 2 miejsca po przecinku)."
     FieldError.OUT_OF_RANGE -> when (field) {
-        InjectionField.CARBS -> tr("Dozwolone 0–500 g.", "Allowed 0–500 g.")
-        InjectionField.MULTIPLIER -> tr("Dozwolone 0,1–10.", "Allowed 0.1–10.")
-        else -> tr("Dozwolone 0,05–100 j.", "Allowed 0.05–100 u.")
+        InjectionField.CARBS -> "Dozwolone 0–500 g."
+        InjectionField.MULTIPLIER -> "Dozwolone 0,1–10."
+        else -> "Dozwolone 0,05–100 j."
     }
-    FieldError.IN_FUTURE -> tr("Data i godzina nie mogą być w przyszłości.", "Date and time cannot be in the future.")
-    FieldError.TOO_LONG -> tr("Notatka może mieć najwyżej ${InjectionForm.MAX_NOTE_LENGTH} znaków.",
-        "The note can have at most ${InjectionForm.MAX_NOTE_LENGTH} characters.")
+    FieldError.IN_FUTURE -> "Data i godzina nie mogą być w przyszłości."
+    FieldError.TOO_LONG -> "Notatka może mieć najwyżej ${InjectionForm.MAX_NOTE_LENGTH} znaków."
 }
 
 /** 24-hour dial like the alarm clock, with a keyboard toggle. */
@@ -391,16 +388,16 @@ internal fun TimePickDialog(hour: Int, minute: Int, onDismiss: () -> Unit, onCon
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 6.dp, modifier = Modifier.padding(16.dp).width(328.dp)) {
             Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(tr("Określ czas", "Set time"), style = MaterialTheme.typography.labelMedium,
+                Text("Określ czas", style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.align(Alignment.Start).padding(bottom = 20.dp))
                 if (keyboard) TimeInput(state) else TimePicker(state)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { keyboard = !keyboard }) {
                         Icon(if (keyboard) Icons.Filled.Schedule else Icons.Filled.Keyboard,
-                            tr("Przełącz sposób wpisywania", "Switch input mode"))
+                            "Przełącz sposób wpisywania")
                     }
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = onDismiss) { Text(tr("Anuluj", "Cancel")) }
+                    TextButton(onClick = onDismiss) { Text("Anuluj") }
                     TextButton(onClick = { onConfirm(state.hour, state.minute) }) { Text("OK") }
                 }
             }

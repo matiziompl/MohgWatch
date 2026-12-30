@@ -20,7 +20,6 @@ import com.mohgwatch.phone.data.history.HistoryDatabase
 import com.mohgwatch.phone.data.history.Injection
 import com.mohgwatch.phone.data.history.InjectionDraft
 import com.mohgwatch.phone.ui.components.FullScreenDialog
-import com.mohgwatch.phone.util.tr
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
@@ -47,25 +46,25 @@ fun InjectionJournalDialog(settings: UserSettings, onDismiss: () -> Unit) {
     FullScreenDialog(onDismiss) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, tr("Zamknij", "Close")) }
-                Text(tr("Dziennik wstrzyknięć", "Injection log"), style = MaterialTheme.typography.titleLarge)
+                IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "Zamknij") }
+                Text("Dziennik wstrzyknięć", style = MaterialTheme.typography.titleLarge)
             }
             Surface(color = MaterialTheme.colorScheme.surface) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { day = day.minusDays(1) }) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, tr("Poprzedni dzień", "Previous day"))
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Poprzedni dzień")
                     }
                     TextButton(onClick = { pickingDay = true }, modifier = Modifier.weight(1f)) {
                         Text(formatDay(day), maxLines = 1)
                     }
                     IconButton(enabled = day < today, onClick = { day = day.plusDays(1) }) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, tr("Następny dzień", "Next day"))
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Następny dzień")
                     }
                 }
             }
             if (injections.isEmpty()) {
                 Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                    Text(tr("Brak wstrzyknięć tego dnia.", "No injections on this day."),
+                    Text("Brak wstrzyknięć tego dnia.",
                         style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
@@ -101,15 +100,15 @@ fun InjectionJournalDialog(settings: UserSettings, onDismiss: () -> Unit) {
     deleting?.let { injection ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text(tr("Usunąć wstrzyknięcie?", "Delete injection?")) },
+            title = { Text("Usunąć wstrzyknięcie?") },
             text = { Text("${formatLocal(injection.timestamp, DateTimeFormatter.ofPattern("dd.MM HH:mm"))} · ${injectionSummary(injection)}") },
             confirmButton = {
                 TextButton(onClick = {
                     deleting = null
                     scope.launch { dao.deleteInjection(injection) }
-                }) { Text(tr("Usuń", "Delete"), color = MaterialTheme.colorScheme.error) }
+                }) { Text("Usuń", color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text(tr("Anuluj", "Cancel")) } }
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Anuluj") } }
         )
     }
 
@@ -123,7 +122,7 @@ fun InjectionJournalDialog(settings: UserSettings, onDismiss: () -> Unit) {
                     state.selectedDateMillis?.let { day = minOf(pickerDate(it), today) }
                 }) { Text("OK") }
             },
-            dismissButton = { TextButton(onClick = { pickingDay = false }) { Text(tr("Anuluj", "Cancel")) } }
+            dismissButton = { TextButton(onClick = { pickingDay = false }) { Text("Anuluj") } }
         ) { DatePicker(state) }
     }
 }

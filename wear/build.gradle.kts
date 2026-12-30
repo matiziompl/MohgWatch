@@ -43,8 +43,7 @@ android {
 dependencies {
     implementation(project(":core"))
 
-    // Guava (Futures for TileService)
-    implementation("com.google.guava:guava:31.1-android")
+    // Futures for TileService
     implementation("androidx.concurrent:concurrent-futures:1.2.0")
 
     // Wear OS Compose

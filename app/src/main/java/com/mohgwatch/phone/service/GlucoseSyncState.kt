@@ -15,5 +15,7 @@ object GlucoseSyncState {
     val syncStatusText = MutableStateFlow("Zatrzymany — brak logowania")
     val isSyncing = MutableStateFlow(false)
     val lastError = MutableStateFlow<String?>(null)
+    /** Null until the first check. */
+    val watchConnected = MutableStateFlow<Boolean?>(null)
     val lastSyncTimestamp = MutableStateFlow(0L)
 }

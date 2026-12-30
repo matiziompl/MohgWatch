@@ -11,7 +11,6 @@ import com.mohgwatch.core.model.UserSettings
 import com.mohgwatch.phone.data.SettingsStore
 import com.mohgwatch.phone.ui.components.SettingsCard
 import com.mohgwatch.phone.ui.components.SettingsPage
-import com.mohgwatch.phone.util.tr
 import kotlinx.coroutines.launch
 
 /** Appearance → Ongoing notification; the sync service redraws the notification when these change. */
@@ -26,32 +25,29 @@ fun SettingsOngoingNotificationScreen(onBack: () -> Unit) {
         scope.launch { settingsStore.update(change) }
     }
 
-    SettingsPage(title = tr("Stałe powiadomienie", "Ongoing notification"), onBack = onBack) {
+    SettingsPage(title = "Stałe powiadomienie", onBack = onBack) {
         SettingsCard {
             Text(
-                tr("Tytuł powiadomienia to aktualny odczyt ze strzałką trendu, np. „154 →”. Bez świeżych danych pokazuje ostatnią wartość i jej wiek. Powiadomienie jest ciche, a błędy i brak danych zawsze widać pod tytułem.",
-                    "The notification title is the current reading with its trend arrow, e.g. “154 →”. Without fresh data it shows the last value and its age. The notification is silent; errors and missing data always appear below the title."),
+                "Tytuł powiadomienia to aktualny odczyt ze strzałką trendu, np. „154 →”. Bez świeżych danych pokazuje ostatnią wartość i jej wiek. Powiadomienie jest ciche, a błędy i brak danych zawsze widać pod tytułem.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         SettingsCard(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(tr("Treść", "Content"), style = MaterialTheme.typography.titleMedium)
-            Toggle(tr("Delta od poprzedniego pomiaru", "Delta from previous reading"),
-                tr("Np. „Δ : −3”, gdy poprzedni pomiar ma najwyżej 15 minut.", "E.g. “Δ : −3” when the previous reading is at most 15 minutes old."),
+            Text("Treść", style = MaterialTheme.typography.titleMedium)
+            Toggle("Delta od poprzedniego pomiaru",
+                "Np. „Δ : −3”, gdy poprzedni pomiar ma najwyżej 15 minut.",
                 settings.notificationShowDelta, loaded != null) { value -> save { it.copy(notificationShowDelta = value) } }
-            Toggle(tr("Status zegarka", "Watch status"),
-                tr("Na ręku, Zdjęty albo Brak danych z zegarka.", "On wrist, Off wrist or No watch data."),
+            Toggle("Status zegarka",
+                "Na ręku, Zdjęty albo Brak danych z zegarka.",
                 settings.showWristStatusInNotification, loaded != null) { value -> save { it.copy(showWristStatusInNotification = value) } }
-            Toggle(tr("Źródło danych w powiadomieniu", "Data source in notification"),
-                tr("Nazwa źródła (LibreLinkUp lub xDrip+). Komunikaty o braku danych zawsze ją podają.",
-                    "The source name (LibreLinkUp or xDrip+). Missing-data messages always include it."),
+            Toggle("Źródło danych w powiadomieniu",
+                "Nazwa źródła (LibreLinkUp lub xDrip+). Komunikaty o braku danych zawsze ją podają.",
                 settings.showSourceInNotification, loaded != null) { value -> save { it.copy(showSourceInNotification = value) } }
         }
         SettingsCard(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Toggle(tr("Wykres w powiadomieniu", "Chart in notification"),
-                tr("Rozwinięte powiadomienie pokazuje ostatnie odczyty z liniami progów, w kolorach zakresu.",
-                    "The expanded notification shows recent readings with threshold lines, coloured by range."),
+            Toggle("Wykres w powiadomieniu",
+                "Rozwinięte powiadomienie pokazuje ostatnie odczyty z liniami progów, w kolorach zakresu.",
                 settings.notificationChartEnabled, loaded != null) { value -> save { it.copy(notificationChartEnabled = value) } }
             if (settings.notificationChartEnabled) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -63,9 +59,8 @@ fun SettingsOngoingNotificationScreen(onBack: () -> Unit) {
                         )
                     }
                 }
-                Toggle(tr("Podgląd wykresu zawsze widoczny", "Chart preview always visible"),
-                    tr("Mały wykres także w zwiniętym powiadomieniu, pełny po rozwinięciu. Android nie pozwala aplikacji trzymać powiadomienia stale rozwiniętego.",
-                        "A small chart also in the collapsed notification, the full one when expanded. Android does not let apps keep a notification expanded."),
+                Toggle("Podgląd wykresu zawsze widoczny",
+                    "Mały wykres także w zwiniętym powiadomieniu, pełny po rozwinięciu. Android nie pozwala aplikacji trzymać powiadomienia stale rozwiniętego.",
                     settings.notificationChartAlwaysVisible, loaded != null) { value -> save { it.copy(notificationChartAlwaysVisible = value) } }
             }
         }

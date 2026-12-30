@@ -27,7 +27,6 @@ import com.mohgwatch.core.api.LibreLinkUpClient
 import com.mohgwatch.core.model.DataSource
 import com.mohgwatch.phone.data.SettingsStore
 import com.mohgwatch.phone.ui.components.XDripInstructions
-import com.mohgwatch.phone.util.tr
 import com.mohgwatch.phone.R
 import com.mohgwatch.phone.data.CredentialStore
 import com.mohgwatch.phone.data.Diagnostics
@@ -112,7 +111,7 @@ fun LoginScreen(onLoginSuccess: () -> Unit) {
                 FilterChip(
                     selected = source == option,
                     onClick = { source = option; errorMessage = null },
-                    label = { Text(if (option == DataSource.XDRIP) tr("xDrip+ (lokalnie)", "xDrip+ (local)") else option.displayName) },
+                    label = { Text(if (option == DataSource.XDRIP) "xDrip+ (lokalnie)" else option.displayName) },
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -126,10 +125,9 @@ fun LoginScreen(onLoginSuccess: () -> Unit) {
                 shape = RoundedCornerShape(20.dp)
             ) {
                 Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text(tr("Odczyty z xDrip+", "Readings from xDrip+"), style = MaterialTheme.typography.titleLarge,
+                    Text("Odczyty z xDrip+", style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface)
-                    Text(tr("xDrip+ na tym telefonie łączy się z sensorem i przekazuje odczyty do MohgWatch. Logowanie nie jest potrzebne.",
-                        "xDrip+ on this phone connects to the sensor and passes readings to MohgWatch. No login is needed."),
+                    Text("xDrip+ na tym telefonie łączy się z sensorem i przekazuje odczyty do MohgWatch. Logowanie nie jest potrzebne.",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     XDripInstructions()
                     Button(
@@ -144,7 +142,7 @@ fun LoginScreen(onLoginSuccess: () -> Unit) {
                         },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                         shape = RoundedCornerShape(14.dp)
-                    ) { Text(tr("Używaj xDrip+", "Use xDrip+"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+                    ) { Text("Używaj xDrip+", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
                 }
             }
         } else {

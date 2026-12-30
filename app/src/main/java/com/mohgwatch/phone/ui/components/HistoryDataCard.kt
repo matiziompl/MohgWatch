@@ -29,7 +29,6 @@ import com.mohgwatch.phone.data.SettingsStore
 import com.mohgwatch.phone.data.history.HistoryCsv
 import com.mohgwatch.phone.data.history.HistoryDatabase
 import com.mohgwatch.phone.data.history.HistoryRecorder
-import com.mohgwatch.phone.util.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -45,14 +44,13 @@ fun HistoryRetentionCard(settings: UserSettings?) {
     val scope = rememberCoroutineScope()
     val settingsStore = remember { SettingsStore(context) }
     SettingsCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(tr("Historia i wstrzyknięcia", "History and injections"), style = MaterialTheme.typography.titleMedium)
+        Text("Historia i wstrzyknięcia", style = MaterialTheme.typography.titleMedium)
         Text(
-            tr("Odczyty glukozy i dziennik wstrzyknięć są zapisywane na telefonie, w jego kopii zapasowej Google i w pliku automatycznego eksportu, jeśli go włączysz (Ustawienia → Eksport danych). Nie trafiają do eksportu ustawień.",
-                "Glucose readings and the injection log are stored on this phone, in its Google backup and in the automatic export file if you turn it on (Settings → Data export). They are not part of the settings export."),
+            "Odczyty glukozy i dziennik wstrzyknięć są zapisywane na telefonie, w jego kopii zapasowej Google i w pliku automatycznego eksportu, jeśli go włączysz (Ustawienia → Eksport danych). Nie trafiają do eksportu ustawień.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Text(tr("Przechowuj odczyty glukozy", "Keep glucose readings"), style = MaterialTheme.typography.labelLarge)
+        Text("Przechowuj odczyty glukozy", style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             UserSettings.HISTORY_RETENTION_DAYS.forEach { days ->
                 FilterChip(
@@ -66,8 +64,7 @@ fun HistoryRetentionCard(settings: UserSettings?) {
             }
         }
         Text(
-            tr("Starsze odczyty są usuwane raz na dobę. Wstrzyknięcia nie są usuwane automatycznie.",
-                "Older readings are removed once a day. Injections are never removed automatically."),
+            "Starsze odczyty są usuwane raz na dobę. Wstrzyknięcia nie są usuwane automatycznie.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -84,10 +81,10 @@ fun CsvExportCard() {
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
 
-    val failed = tr("Nie udało się zapisać pliku CSV. Spróbuj ponownie.", "Could not save the CSV file. Please try again.")
-    val readingsLabel = tr("odczytów", "readings")
-    val injectionsLabel = tr("wstrzyknięć", "injections")
-    val saved = tr("Zapisano", "Saved")
+    val failed = "Nie udało się zapisać pliku CSV. Spróbuj ponownie."
+    val readingsLabel = "odczytów"
+    val injectionsLabel = "wstrzyknięć"
+    val saved = "Zapisano"
 
     fun export(kind: CsvKind, uri: Uri?) {
         if (uri == null) { busy = false; return }
@@ -123,10 +120,9 @@ fun CsvExportCard() {
     }
 
     SettingsCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(tr("Eksport CSV (Excel)", "CSV export (Excel)"), style = MaterialTheme.typography.titleMedium)
+        Text("Eksport CSV (Excel)", style = MaterialTheme.typography.titleMedium)
         Text(
-            tr("Pliki z odczytami glukozy i dziennikiem wstrzyknięć do otwarcia w Excelu.",
-                "Glucose readings and the injection log as files for Excel."),
+            "Pliki z odczytami glukozy i dziennikiem wstrzyknięć do otwarcia w Excelu.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -135,7 +131,7 @@ fun CsvExportCard() {
                 FilterChip(
                     selected = rangeDays == days,
                     onClick = { rangeDays = days },
-                    label = { Text(days?.let { tr("$it dni", "$it days") } ?: tr("Wszystko", "All")) }
+                    label = { Text(days?.let { "$it dni" } ?: "Wszystko") }
                 )
             }
         }
@@ -148,7 +144,7 @@ fun CsvExportCard() {
                 runCatching { glucoseLauncher.launch(HistoryCsv.fileName("glukoza", now)) }.onFailure { busy = false; status = failed }
             },
             modifier = Modifier.fillMaxWidth()
-        ) { Text(tr("Eksportuj historię glukozy", "Export glucose history")) }
+        ) { Text("Eksportuj historię glukozy") }
         OutlinedButton(
             enabled = !busy,
             onClick = {
@@ -157,7 +153,7 @@ fun CsvExportCard() {
                 runCatching { injectionsLauncher.launch(HistoryCsv.fileName("wstrzykniecia", now)) }.onFailure { busy = false; status = failed }
             },
             modifier = Modifier.fillMaxWidth()
-        ) { Text(tr("Eksportuj wstrzyknięcia", "Export injections")) }
+        ) { Text("Eksportuj wstrzyknięcia") }
         status?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
@@ -166,7 +162,7 @@ fun CsvExportCard() {
 
 @Composable
 private fun retentionLabel(days: Int): String = when (days) {
-    365 -> tr("1 rok", "1 year")
-    730 -> tr("2 lata", "2 years")
-    else -> tr("$days dni", "$days days")
+    365 -> "1 rok"
+    730 -> "2 lata"
+    else -> "$days dni"
 }

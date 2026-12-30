@@ -118,18 +118,6 @@
         </receiver>
 
         <receiver
-            android:name=".widget.CombinedWidgetReceiver"
-            android:label="@string/widget_combined_label"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/combined_widget_info" />
-        </receiver>
-
-        <receiver
             android:name=".widget.DoseWidgetReceiver"
             android:label="@string/widget_dose_label"
             android:exported="true">

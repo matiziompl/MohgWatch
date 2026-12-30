@@ -34,3 +34,7 @@ local.properties
 
 # Kotlin
 .kotlin/
+
+# Build outputs are made locally in Android Studio
+*.apk
+*.aab

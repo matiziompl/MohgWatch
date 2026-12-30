@@ -91,23 +91,33 @@ internal fun resolveAccentTheme(accent: AppTheme, appTheme: AppTheme, background
     } else fromBackground
 }
 
-/** Visible swatch of a concrete theme in light or dark mode; null for the derived MATCH_* options. */
-fun themeSwatch(theme: AppTheme, isDark: Boolean): Color? = when (theme) {
-    AppTheme.DEFAULT, AppTheme.TEAL -> if (isDark) Color(0xFF2DD4BF) else Color(0xFF0F766E)
-    AppTheme.BLUE -> if (isDark) Color(0xFF60A5FA) else Color(0xFF2563EB)
-    AppTheme.RED -> if (isDark) Color(0xFFF87171) else Color(0xFFDC2626)
-    AppTheme.GREEN -> if (isDark) Color(0xFF4ADE80) else Color(0xFF16A34A)
-    AppTheme.PURPLE -> if (isDark) Color(0xFFC084FC) else Color(0xFF9333EA)
-    AppTheme.ORANGE -> if (isDark) Color(0xFFFB923C) else Color(0xFFEA580C)
-    AppTheme.PINK -> if (isDark) Color(0xFFF472B6) else Color(0xFFDB2777)
-    AppTheme.AMBER -> if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
-    AppTheme.CYAN -> if (isDark) Color(0xFF22D3EE) else Color(0xFF0891B2)
-    AppTheme.MONOCHROME -> if (isDark) Color(0xFFA3A3A3) else Color(0xFF404040)
-    AppTheme.GRAY -> if (isDark) Color(0xFF9CA3AF) else Color(0xFF4B5563)
-    AppTheme.LIGHT_GRAY -> if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569)
-    AppTheme.BLACK -> if (isDark) Color(0xFFE5E7EB) else Color(0xFF000000)
-    AppTheme.MATCH_BACKGROUND, AppTheme.MATCH_GLUCOSE -> null
+/** Shades of one theme from light to dark; the swatches are what the user sees when picking a colour. */
+private class Palette(
+    val c400: Color, val c500: Color, val c600: Color, val c700: Color,
+    val lightSwatch: Color = c600, val darkSwatch: Color = c400
+)
+
+private fun palette(theme: AppTheme): Palette = when (theme) {
+    AppTheme.DEFAULT, AppTheme.TEAL, AppTheme.MATCH_BACKGROUND, AppTheme.MATCH_GLUCOSE ->
+        Palette(Color(0xFF2DD4BF), Color(0xFF0D9488), Color(0xFF0F766E), Color(0xFF115E59))
+    AppTheme.BLUE -> Palette(Color(0xFF60A5FA), Color(0xFF3B82F6), Color(0xFF2563EB), Color(0xFF1D4ED8))
+    AppTheme.RED -> Palette(Color(0xFFF87171), Color(0xFFEF4444), Color(0xFFDC2626), Color(0xFFB91C1C))
+    AppTheme.GREEN -> Palette(Color(0xFF4ADE80), Green500, Color(0xFF16A34A), Color(0xFF15803D))
+    AppTheme.PURPLE -> Palette(Color(0xFFC084FC), Color(0xFFA855F7), Color(0xFF9333EA), Color(0xFF7E22CE))
+    AppTheme.ORANGE -> Palette(Color(0xFFFB923C), Color(0xFFF97316), Color(0xFFEA580C), Color(0xFFC2410C))
+    AppTheme.PINK -> Palette(Color(0xFFF472B6), Color(0xFFEC4899), Color(0xFFDB2777), Color(0xFFBE185D))
+    AppTheme.AMBER -> Palette(Color(0xFFFBBF24), Color(0xFFF59E0B), Color(0xFFD97706), Color(0xFFB45309))
+    AppTheme.CYAN -> Palette(Color(0xFF22D3EE), Color(0xFF06B6D4), Color(0xFF0891B2), Color(0xFF0E7490))
+    AppTheme.MONOCHROME -> Palette(Color(0xFFA3A3A3), Color(0xFF737373), Color(0xFF525252), Color(0xFF404040), lightSwatch = Color(0xFF404040))
+    AppTheme.GRAY -> Palette(Color(0xFF9CA3AF), Color(0xFF6B7280), Color(0xFF4B5563), Color(0xFF374151))
+    AppTheme.LIGHT_GRAY -> Palette(Color(0xFFCBD5E1), Color(0xFF94A3B8), Color(0xFF64748B), Color(0xFF475569), lightSwatch = Color(0xFF475569))
+    AppTheme.BLACK -> Palette(Color(0xFF262626), Color(0xFF171717), Color(0xFF0A0A0A), Color(0xFF000000), lightSwatch = Color(0xFF000000), darkSwatch = Color(0xFFE5E7EB))
 }
+
+/** Visible swatch of a concrete theme in light or dark mode; null for the derived MATCH_* options. */
+fun themeSwatch(theme: AppTheme, isDark: Boolean): Color? =
+    if (theme == AppTheme.MATCH_BACKGROUND || theme == AppTheme.MATCH_GLUCOSE) null
+    else palette(theme).run { if (isDark) darkSwatch else lightSwatch }
 
 private fun contrast(a: Color, b: Color): Float {
     val (light, dark) = listOf(a.luminance(), b.luminance()).sortedDescending()
@@ -147,22 +157,8 @@ fun MohgWatchTheme(
         ThemeMode.DARK -> true
     }
 
-    val actualAppTheme = resolvePrimaryTheme(appTheme, logBackgroundColor)
-
-    val colorScheme = when (actualAppTheme) {
-        AppTheme.DEFAULT, AppTheme.TEAL, AppTheme.MATCH_BACKGROUND, AppTheme.MATCH_GLUCOSE -> if (darkTheme) createDarkColorScheme(Teal500, Teal700, Teal400) else createLightColorScheme(Teal600, Teal400, Teal700)
-        AppTheme.BLUE -> if (darkTheme) createDarkColorScheme(Blue500, Blue700, Blue400) else createLightColorScheme(Blue600, Blue400, Blue700)
-        AppTheme.RED -> if (darkTheme) createDarkColorScheme(Red500, Red700, Red400) else createLightColorScheme(Red600, Red400, Red700)
-        AppTheme.GREEN -> if (darkTheme) createDarkColorScheme(Green500, Green700, Green400) else createLightColorScheme(Green600, Green400, Green700)
-        AppTheme.PURPLE -> if (darkTheme) createDarkColorScheme(Purple500, Purple700, Purple400) else createLightColorScheme(Purple600, Purple400, Purple700)
-        AppTheme.ORANGE -> if (darkTheme) createDarkColorScheme(Orange500, Orange700, Orange400) else createLightColorScheme(Orange600, Orange400, Orange700)
-        AppTheme.PINK -> if (darkTheme) createDarkColorScheme(Pink500, Pink700, Pink400) else createLightColorScheme(Pink600, Pink400, Pink700)
-        AppTheme.AMBER -> if (darkTheme) createDarkColorScheme(Amber500, Amber700, Amber400) else createLightColorScheme(Amber600, Amber400, Amber700)
-        AppTheme.CYAN -> if (darkTheme) createDarkColorScheme(Cyan500, Cyan700, Cyan400) else createLightColorScheme(Cyan600, Cyan400, Cyan700)
-        AppTheme.MONOCHROME -> if (darkTheme) createDarkColorScheme(Mono500, Mono700, Mono400) else createLightColorScheme(Mono600, Mono400, Mono700)
-        AppTheme.GRAY -> if (darkTheme) createDarkColorScheme(Gray500, Gray700, Gray400) else createLightColorScheme(Gray600, Gray400, Gray700)
-        AppTheme.LIGHT_GRAY -> if (darkTheme) createDarkColorScheme(LightGray500, LightGray700, LightGray400) else createLightColorScheme(LightGray600, LightGray400, LightGray700)
-        AppTheme.BLACK -> if (darkTheme) createDarkColorScheme(Black500, Black700, Black400) else createLightColorScheme(Black600, Black400, Black700)
+    val colorScheme = palette(resolvePrimaryTheme(appTheme, logBackgroundColor)).run {
+        if (darkTheme) createDarkColorScheme(c500, c700, c400) else createLightColorScheme(c600, c400, c700)
     }
 
     val backgroundBrush = when (logBackgroundColor) {

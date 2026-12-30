@@ -7,8 +7,19 @@ import com.mohgwatch.core.util.GlucoseFormatter
 import java.text.SimpleDateFormat
 import java.util.*
 
+/** Six hours ending at the next 3-hour mark, e.g. 9:00–15:00 at 14:20; the time after now stays empty. */
+internal fun chartWindow(nowMillis: Long): LongRange {
+    val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
+    // Hour 24 rolls over to midnight of the next day.
+    cal.set(Calendar.HOUR_OF_DAY, (cal.get(Calendar.HOUR_OF_DAY) / 3 + 1) * 3)
+    cal.set(Calendar.MINUTE, 0)
+    cal.set(Calendar.SECOND, 0)
+    cal.set(Calendar.MILLISECOND, 0)
+    return cal.timeInMillis - 6 * 60 * 60 * 1000L..cal.timeInMillis
+}
+
 /**
- * Renderuje wykres glukozy 12h na Bitmap dla Tile na zegarku.
+ * Renderuje wykres glukozy z okna [chartWindow] na Bitmap dla Tile na zegarku.
  * Profesjonalny, AMOLED-friendly design z kolorystycznymi strefami.
  */
 object ChartRenderer {
@@ -27,6 +38,7 @@ object ChartRenderer {
 
     fun renderChart(
         readings: List<GlucoseReading>,
+        window: LongRange,
         settings: UserSettings
     ): Bitmap {
         val bitmap = Bitmap.createBitmap(CHART_SIZE, CHART_SIZE, Bitmap.Config.ARGB_8888)
@@ -35,26 +47,15 @@ object ChartRenderer {
         canvas.drawColor(bgColor)
 
         if (readings.isEmpty()) {
-            val textNoData = if (settings.language == "en" || (settings.language == "system" && java.util.Locale.getDefault().language == "en")) "No data" else "Brak danych"
-            drawNoData(canvas, textNoData)
+            drawNoData(canvas)
             clipCircle(canvas, bitmap)
             return bitmap
         }
 
-        val now = System.currentTimeMillis()
-        val cal = Calendar.getInstance().apply { timeInMillis = now }
-        val currentHour = cal.get(Calendar.HOUR_OF_DAY)
-        val boundaryHour = ((currentHour / 3) + 1) * 3
-        
-        cal.set(Calendar.HOUR_OF_DAY, boundaryHour)
-        cal.set(Calendar.MINUTE, 0)
-        cal.set(Calendar.SECOND, 0)
-        cal.set(Calendar.MILLISECOND, 0)
-        
-        val maxTime = cal.timeInMillis
-        val minTime = maxTime - 6 * 60 * 60 * 1000L
-        val timeRange = (maxTime - minTime).coerceAtLeast(1L)
-        val filteredReadings = readings.filter { it.timestamp >= minTime && it.timestamp <= maxTime }
+        val minTime = window.first
+        val maxTime = window.last
+        val timeRange = maxTime - minTime
+        val filteredReadings = readings.filter { it.timestamp in window }
 
         // Sztywny zakres (0-300)
         val minVal = 0f
@@ -211,14 +212,14 @@ object ChartRenderer {
         canvas.drawPath(path, linePaint)
     }
 
-    private fun drawNoData(canvas: Canvas, text: String) {
+    private fun drawNoData(canvas: Canvas) {
         val paint = Paint().apply {
             color = Color.WHITE
             textSize = 24f
             isAntiAlias = true
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText(text, CHART_SIZE / 2f, CHART_SIZE / 2f, paint)
+        canvas.drawText("Brak danych", CHART_SIZE / 2f, CHART_SIZE / 2f, paint)
     }
 
     private fun clipCircle(canvas: Canvas, bitmap: Bitmap) {

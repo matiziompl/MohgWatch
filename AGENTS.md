@@ -4,6 +4,8 @@
 - Nie wykonuj commitów, publikacji ani instalacji na urządzeniach bez osobnego polecenia użytkownika. Nie używaj ADB do urządzeń.
 - Nie uruchamiaj przeglądarek ani Playwright. Plany prowadź w rozmowie, bez plików planów/specyfikacji.
 - Kompilacje Gradle uruchamiaj kolejno; przed zakończeniem wykonaj odpowiednie testy i build obu aplikacji debug.
+- Buduj i testuj w tymczasowej kopii poza repozytorium (np. `/tmp`), a po zakończeniu ją usuń. W `/workspace` kompilator nie ma uprawnień do części plików w `build/`.
+- Nie zostawiaj w projekcie ani nie dodawaj do Git plików APK/AAB, katalogów `build/`, `.gradle/`, `.kotlin/` i innych wyników kompilacji. Użytkownik zawsze buduje i instaluje aplikacje sam w Android Studio.
 - Po każdym zestawie zmian podaj użytkownikowi gotowe komendy Git (`git add`, `git commit`, `git push`) do wykonania na Windows w `C:\Containers\ai-workspace\workspace\MohgWatch`. Blok komend zaczynaj od `cd C:\Containers\ai-workspace\workspace\MohgWatch`. Nie wykonuj commitów ani pushy z kontenera.
 
 ## Wersjonowanie

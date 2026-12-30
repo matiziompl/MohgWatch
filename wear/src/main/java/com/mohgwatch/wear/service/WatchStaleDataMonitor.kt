@@ -6,7 +6,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -16,7 +15,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.wear.tiles.TileService
-import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
 import com.mohgwatch.core.model.WatchAlertAck
 import com.mohgwatch.wear.data.GlucoseRepository
 import com.mohgwatch.wear.data.WearSettingsStore
@@ -100,14 +98,7 @@ object WatchStaleDataMonitor {
         }
 
         if ((timestamp != null && !fresh) || (alreadyAlerted && fresh)) {
-            listOf(
-                GlucoseTrendWhiteComplicationService::class.java,
-                GlucoseAndTrendComplicationService::class.java,
-                GlucoseWhiteComplicationService::class.java,
-                TrendWhiteComplicationService::class.java
-            ).forEach {
-                ComplicationDataSourceUpdateRequester.create(app, ComponentName(app, it)).requestUpdateAll()
-            }
+            requestComplicationUpdates(app)
             TileService.getUpdater(app).requestUpdate(GlucoseHistoryTileService::class.java)
         }
     }

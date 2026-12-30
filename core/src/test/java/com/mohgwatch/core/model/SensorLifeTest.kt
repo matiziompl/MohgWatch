@@ -13,31 +13,27 @@ class SensorLifeTest {
     }
 
     @Test fun `two days or more show whole days`() {
-        assertEquals("9 dni", SensorLife.label(9 * 24 * hour + 5 * hour, polish = true))
-        assertEquals("2 dni", SensorLife.label(48 * hour, polish = true))
-        assertEquals("9 days", SensorLife.label(9 * 24 * hour, polish = false))
+        assertEquals("9 dni", SensorLife.label(9 * 24 * hour + 5 * hour))
+        assertEquals("2 dni", SensorLife.label(48 * hour))
     }
 
     @Test fun `the last but one day shows a day and hours`() {
-        assertEquals("1 dzień, 5 godzin", SensorLife.label(29 * hour + 10 * 60_000L, polish = true))
-        assertEquals("1 dzień, 2 godziny", SensorLife.label(26 * hour, polish = true))
-        assertEquals("1 dzień, 1 godzina", SensorLife.label(25 * hour, polish = true))
-        assertEquals("1 dzień, 0 godzin", SensorLife.label(24 * hour, polish = true))
-        assertEquals("1 day, 1 hour", SensorLife.label(25 * hour, polish = false))
+        assertEquals("1 dzień, 5 godzin", SensorLife.label(29 * hour + 10 * 60_000L))
+        assertEquals("1 dzień, 2 godziny", SensorLife.label(26 * hour))
+        assertEquals("1 dzień, 1 godzina", SensorLife.label(25 * hour))
+        assertEquals("1 dzień, 0 godzin", SensorLife.label(24 * hour))
     }
 
     @Test fun `the last day shows hours with Polish plurals`() {
-        assertEquals("23 godziny", SensorLife.label(23 * hour, polish = true))
-        assertEquals("12 godzin", SensorLife.label(12 * hour, polish = true))
-        assertEquals("1 godzina", SensorLife.label(hour + 1, polish = true))
-        assertEquals("mniej niż godzina", SensorLife.label(10 * 60_000L, polish = true))
-        assertEquals("5 hours", SensorLife.label(5 * hour, polish = false))
+        assertEquals("23 godziny", SensorLife.label(23 * hour))
+        assertEquals("12 godzin", SensorLife.label(12 * hour))
+        assertEquals("1 godzina", SensorLife.label(hour + 1))
+        assertEquals("mniej niż godzina", SensorLife.label(10 * 60_000L))
     }
 
     @Test fun `lifetime is written as days and hours`() {
-        assertEquals("10 dni, 0 godzin", SensorLife.durationLabel(240, polish = true))
-        assertEquals("1 dzień, 12 godzin", SensorLife.durationLabel(36, polish = true))
-        assertEquals("10 days, 12 hours", SensorLife.durationLabel(252, polish = false))
+        assertEquals("10 dni, 0 godzin", SensorLife.durationLabel(240))
+        assertEquals("1 dzień, 12 godzin", SensorLife.durationLabel(36))
     }
 
     @Test fun `a manual end replaces start plus lifetime`() {

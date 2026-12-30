@@ -42,11 +42,7 @@ class PhoneWearableListenerService : WearableListenerService() {
                     val dataMap = DataMapItem.fromDataItem(event.dataItem).dataMap
                     val status = WristStatus.fromSensorValue(dataMap.getFloat(DataLayerPaths.Keys.SENSOR_VALUE, -1f))
                     val timestamp = dataMap.getLong(DataLayerPaths.Keys.TIMESTAMP, 0L)
-                    if (timestamp <= 0L || timestamp > System.currentTimeMillis() ||
-                        timestamp < WatchState.lastUpdateTimestamp.value) continue
-
-                    WatchState.wristStatus.value = status
-                    WatchState.lastUpdateTimestamp.value = timestamp
+                    if (!WatchState.accept(status, timestamp, System.currentTimeMillis())) continue
 
                     Log.d(TAG, "Odebrano stan nadgarstka: $status")
                 } catch (e: Exception) {

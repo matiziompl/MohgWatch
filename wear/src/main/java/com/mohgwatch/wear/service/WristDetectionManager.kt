@@ -7,7 +7,6 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.google.android.gms.wearable.PutDataMapRequest
@@ -96,16 +95,6 @@ object WristDetectionManager {
         sendWristStatus(lastWornState, lastSensorValue)
     }
 
-    fun stop() {
-        if (!isListening) return
-        sensorManager?.unregisterListener(sensorListener)
-        isListening = false
-        lastWornState = false
-        lastSensorValue = -1.0f
-        isWornState.value = false
-        sendWristStatus(false, -1.0f)
-    }
-
     fun requestStatusUpdate() = sendWristStatus(lastWornState, lastSensorValue)
 
     private fun sendWristStatus(isWorn: Boolean, sensorValue: Float) {
@@ -127,17 +116,14 @@ object WristDetectionManager {
     }
 
     private fun createNotificationChannel(context: Context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val manager = context.getSystemService(NotificationManager::class.java)
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Status nadgarstka",
-                NotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                description = "Powiadomienia o wykryciu obecności zegarka na ręku"
-            }
-            manager.createNotificationChannel(channel)
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            "Status nadgarstka",
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "Powiadomienia o wykryciu obecności zegarka na ręku"
         }
+        context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
     private fun showWatchNotification(isWorn: Boolean) {

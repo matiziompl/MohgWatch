@@ -1,6 +1,8 @@
 package com.mohgwatch.core.model
 
 import com.squareup.moshi.Json
+import com.squareup.moshi.JsonClass
+import com.squareup.moshi.Moshi
 
 enum class AppTheme(val label: String) {
     DEFAULT("Domyślny"),
@@ -64,9 +66,12 @@ enum class WidgetBgColor(val label: String) {
 
 enum class ChartOverlayMode { NEVER, ON_HOLD, ALWAYS }
 
+private val settingsJsonAdapter by lazy { Moshi.Builder().build().adapter(UserSettings::class.java) }
+
 /**
  * Ustawienia użytkownika synchronizowane między telefonem a zegarkiem.
  */
+@JsonClass(generateAdapter = true)
 data class UserSettings(
     val unit: GlucoseUnit = GlucoseUnit.MG_DL,
     val lowThreshold: Float = 70f,
@@ -76,7 +81,6 @@ data class UserSettings(
     val showDemoButton: Boolean = true,
     val appTheme: AppTheme = AppTheme.DEFAULT,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val language: String = "system",
     val notifyDisconnect: Boolean = true,
     val notifyOutOfRange: Boolean = true,
     val disconnectSoundUri: String? = null,
@@ -178,7 +182,13 @@ data class UserSettings(
     val activePollIntervalMinutes: Int
         get() = if (dataSource == DataSource.XDRIP) XDRIP_CHECK_MINUTES else pollIntervalMinutes.coerceIn(1, 5)
 
+    /** JSON for the watch; without the patient fields. */
+    fun toJson(): String = settingsJsonAdapter.toJson(this)
+
     companion object {
+        /** Throws for invalid JSON or an enum value unknown to this version; a missing field gets its default. */
+        fun fromJson(json: String): UserSettings = requireNotNull(settingsJsonAdapter.fromJson(json))
+
         const val XDRIP_CHECK_MINUTES = 2
         val HISTORY_RETENTION_DAYS = listOf(90, 365, 730)
         val BOLUS_SUGGESTION_STEPS = listOf(0.1f, 0.5f, 1f)

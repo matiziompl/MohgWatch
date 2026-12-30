@@ -15,7 +15,6 @@ class WidgetThemeHelperTest {
         for (bg in WidgetBgColor.entries) {
             assertNotNull(WidgetThemeHelper.surface(bg))
             assertNotNull(WidgetThemeHelper.onSurface(bg))
-            assertNotNull(WidgetThemeHelper.onSurfaceVariant(bg))
             assertNotNull(WidgetThemeHelper.inactiveSlot(bg))
         }
 

@@ -17,6 +17,7 @@ import com.mohgwatch.phone.ui.components.SettingsPage
 import com.mohgwatch.phone.data.WatchState
 import com.mohgwatch.phone.service.GlucoseSyncService
 import com.mohgwatch.phone.service.DataLayerSender
+import com.mohgwatch.core.model.AlarmSoundType
 import com.mohgwatch.core.model.TrendDirection
 import com.mohgwatch.core.model.TrendArrow
 import com.mohgwatch.core.model.TrendVibrationPattern
@@ -129,23 +130,21 @@ fun SettingsNotificationTestsScreen(section: NotificationTestSection, onBack: ()
                     }
                     HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
-                    // Niski
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Niski cukier", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                        Button(onClick = { GlucoseSyncService.testAlertLow(context, "day") }, modifier = Modifier.weight(1f).padding(horizontal = 4.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text("Test") }
-                        Button(onClick = { GlucoseSyncService.testAlertLow(context, "night") }, modifier = Modifier.weight(1f).padding(horizontal = 4.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text("Test") }
-                    }
-                    // Wysoki
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Wysoki cukier", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                        Button(onClick = { GlucoseSyncService.testAlertHigh(context, "day") }, modifier = Modifier.weight(1f).padding(horizontal = 4.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text("Test") }
-                        Button(onClick = { GlucoseSyncService.testAlertHigh(context, "night") }, modifier = Modifier.weight(1f).padding(horizontal = 4.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text("Test") }
-                    }
-                    // Rozłączenie
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Rozłączenie", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                        Button(onClick = { GlucoseSyncService.testAlertDisconnect(context, "day") }, modifier = Modifier.weight(1f).padding(horizontal = 4.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text("Test") }
-                        Button(onClick = { GlucoseSyncService.testAlertDisconnect(context, "night") }, modifier = Modifier.weight(1f).padding(horizontal = 4.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text("Test") }
+                    listOf(
+                        "Niski cukier" to AlarmSoundType.LOW,
+                        "Wysoki cukier" to AlarmSoundType.HIGH,
+                        "Rozłączenie" to AlarmSoundType.DISCONNECT
+                    ).forEach { (label, type) ->
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                            listOf("day", "night").forEach { mode ->
+                                Button(
+                                    onClick = { GlucoseSyncService.testAlert(context, type, mode) },
+                                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                                ) { Text("Test") }
+                            }
+                        }
                     }
                 }
             }

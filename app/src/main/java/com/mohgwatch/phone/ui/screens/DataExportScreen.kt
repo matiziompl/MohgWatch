@@ -67,7 +67,6 @@ import com.mohgwatch.phone.data.report.TargetRange
 import com.mohgwatch.phone.ui.components.CsvExportCard
 import com.mohgwatch.phone.ui.components.DataBackupCard
 import com.mohgwatch.phone.ui.components.SettingsCard
-import com.mohgwatch.phone.util.tr
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -79,8 +78,8 @@ import kotlinx.coroutines.launch
 fun DataExportScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         TopAppBar(
-            title = { Text(tr("Eksport danych", "Data export")) },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Wstecz", "Back")) } },
+            title = { Text("Eksport danych") },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Wstecz") } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
         )
         Column(
@@ -130,9 +129,9 @@ private fun PdfReportCard() {
     val veryHigh = settings?.veryHighThreshold ?: 250f
     val rangeValid = TargetRange.isValid(targetLow, targetHigh, veryHigh)
 
-    val preparing = tr("Przygotowuję raport…", "Preparing the report…")
-    val failed = tr("Nie udało się zapisać raportu PDF. Spróbuj ponownie.", "Could not save the PDF report. Please try again.")
-    val savedPages = tr("Zapisano raport PDF, stron:", "PDF report saved, pages:")
+    val preparing = "Przygotowuję raport…"
+    val failed = "Nie udało się zapisać raportu PDF. Spróbuj ponownie."
+    val savedPages = "Zapisano raport PDF, stron:"
 
     fun export(uri: Uri?) {
         if (uri == null) { busy = false; return }
@@ -156,11 +155,10 @@ private fun PdfReportCard() {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { export(it) }
 
     SettingsCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(tr("Raport PDF", "PDF report"), style = MaterialTheme.typography.titleMedium)
+        Text("Raport PDF", style = MaterialTheme.typography.titleMedium)
         val source = settings?.let { " (${it.dataSource.displayName})" }.orEmpty()
         Text(
-            tr("Raport w układzie LibreView z odczytów i dziennika wstrzyknięć zapisanych na telefonie. Zawiera tylko odczyty z aktualnie wybranego źródła$source. Imię, nazwisko i datę urodzenia ustawisz w Profilu.",
-                "A LibreView-style report from the readings and injection log stored on this phone. It contains only readings from the currently selected source$source. Set the name and birth date in Profile."),
+            "Raport w układzie LibreView z odczytów i dziennika wstrzyknięć zapisanych na telefonie. Zawiera tylko odczyty z aktualnie wybranego źródła$source. Imię, nazwisko i datę urodzenia ustawisz w Profilu.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -175,41 +173,39 @@ private fun PdfReportCard() {
         ) {
             Icon(Icons.Filled.PictureAsPdf, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text(tr("Raport PDF", "PDF report"))
+            Text("Raport PDF")
         }
         status?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
 
-        Text(tr("Zakres dat (pełne dni)", "Date range (full days)"), style = MaterialTheme.typography.labelLarge)
+        Text("Zakres dat (pełne dni)", style = MaterialTheme.typography.labelLarge)
         val format = DateTimeFormatter.ofPattern("dd.MM.yyyy")
         OutlinedButton(onClick = { picking = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Filled.DateRange, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text("${from.format(format)} – ${to.format(format)} · ${tr("$days dni", "$days days")}")
+            Text("${from.format(format)} – ${to.format(format)} · $days dni")
         }
         rangeWarning(days, pages, from, today, settings?.historyRetentionDays)?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
 
-        Text(tr("Zakres docelowy (czas w zakresie, TIR)", "Target range (time in range, TIR)"), style = MaterialTheme.typography.labelLarge)
+        Text("Zakres docelowy (czas w zakresie, TIR)", style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = lowShown, onValueChange = { lowText = it.take(5) }, enabled = !busy, singleLine = true,
-                label = { Text(tr("Od", "From")) }, suffix = { Text(unit.label) }, isError = !rangeValid,
+                label = { Text("Od") }, suffix = { Text(unit.label) }, isError = !rangeValid,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
             OutlinedTextField(
                 value = highShown, onValueChange = { highText = it.take(5) }, enabled = !busy, singleLine = true,
-                label = { Text(tr("Do", "To")) }, suffix = { Text(unit.label) }, isError = !rangeValid,
+                label = { Text("Do") }, suffix = { Text(unit.label) }, isError = !rangeValid,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
         }
         if (!rangeValid) {
-            Text(tr("Dolna granica musi być wyższa niż ${TargetRange.format(ReportStats.VERY_LOW, unit)}, niższa od górnej, a górna niższa niż próg bardzo wysoki (${TargetRange.format(veryHigh, unit)}).",
-                "The lower bound must be above ${TargetRange.format(ReportStats.VERY_LOW, unit)} and below the upper one, and the upper one below the very high threshold (${TargetRange.format(veryHigh, unit)})."),
+            Text("Dolna granica musi być wyższa niż ${TargetRange.format(ReportStats.VERY_LOW, unit)}, niższa od górnej, a górna niższa niż próg bardzo wysoki (${TargetRange.format(veryHigh, unit)}).",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
         if (lowText != null || highText != null) {
             TextButton(onClick = { lowText = null; highText = null }, enabled = !busy) {
-                Text(tr("Przywróć ${TargetRange.format(TargetRange.DEFAULT_LOW, unit)}–${TargetRange.format(TargetRange.DEFAULT_HIGH, unit)}",
-                    "Restore ${TargetRange.format(TargetRange.DEFAULT_LOW, unit)}–${TargetRange.format(TargetRange.DEFAULT_HIGH, unit)}"))
+                Text("Przywróć ${TargetRange.format(TargetRange.DEFAULT_LOW, unit)}–${TargetRange.format(TargetRange.DEFAULT_HIGH, unit)}")
             }
         }
 
@@ -218,10 +214,10 @@ private fun PdfReportCard() {
                 .toggleable(value = expanded, role = Role.Button, onValueChange = { expanded = it }),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(tr("Zawartość raportu", "Report contents") + " (${sections.size}/${ReportSection.entries.size})",
+            Text("Zawartość raportu (${sections.size}/${ReportSection.entries.size})",
                 style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
             Icon(if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ChevronRight,
-                contentDescription = if (expanded) tr("Zwiń", "Collapse") else tr("Rozwiń", "Expand"))
+                contentDescription = if (expanded) "Zwiń" else "Rozwiń")
         }
         if (expanded) {
             ReportSection.entries.forEach { section ->
@@ -237,7 +233,7 @@ private fun PdfReportCard() {
                 }
             }
             if (sections.isEmpty()) {
-                Text(tr("Zaznacz co najmniej jeden temat.", "Select at least one topic."),
+                Text("Zaznacz co najmniej jeden temat.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
         }
@@ -267,10 +263,10 @@ private fun PdfReportCard() {
                     }
                 ) { Text("OK") }
             },
-            dismissButton = { TextButton(onClick = { picking = false }) { Text(tr("Anuluj", "Cancel")) } }
+            dismissButton = { TextButton(onClick = { picking = false }) { Text("Anuluj") } }
         ) {
             DateRangePicker(state = state, modifier = Modifier.weight(1f),
-                title = { Text(tr("Zakres raportu", "Report range"), modifier = Modifier.padding(start = 24.dp, top = 16.dp)) })
+                title = { Text("Zakres raportu", modifier = Modifier.padding(start = 24.dp, top = 16.dp)) })
         }
     }
 }
@@ -280,11 +276,7 @@ private const val DAY_MS = 86_400_000L
 @Composable
 private fun rangeWarning(days: Int, pages: Int, from: LocalDate, today: LocalDate, retentionDays: Int?): String? {
     val parts = mutableListOf<String>()
-    if (days > LONG_RANGE_DAYS) parts += tr(
-        "Długi zakres: $days dni, raport będzie miał ok. $pages stron. Przygotowanie może potrwać kilkanaście sekund, a plik będzie duży. Najwięcej stron zajmuje dziennik dobowy (1 strona na 2 dni) — możesz go odznaczyć w zawartości raportu.",
-        "Long range: $days days, about $pages pages. It may take several seconds and the file will be large. The daily log takes the most pages (1 page per 2 days); you can deselect it below.")
-    if (retentionDays != null && from.isBefore(today.minusDays(retentionDays.toLong()))) parts += tr(
-        "Odczyty glukozy starsze niż $retentionDays dni są usuwane (Profil → Historia i wstrzyknięcia), więc początek zakresu nie będzie miał odczytów.",
-        "Glucose readings older than $retentionDays days are removed (Profile → History and injections), so the start of the range will have no readings.")
+    if (days > LONG_RANGE_DAYS) parts += "Długi zakres: $days dni, raport będzie miał ok. $pages stron. Przygotowanie może potrwać kilkanaście sekund, a plik będzie duży. Najwięcej stron zajmuje dziennik dobowy (1 strona na 2 dni) — możesz go odznaczyć w zawartości raportu."
+    if (retentionDays != null && from.isBefore(today.minusDays(retentionDays.toLong()))) parts += "Odczyty glukozy starsze niż $retentionDays dni są usuwane (Profil → Historia i wstrzyknięcia), więc początek zakresu nie będzie miał odczytów."
     return parts.takeIf { it.isNotEmpty() }?.joinToString("\n\n")
 }
