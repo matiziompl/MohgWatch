@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.mohgwatch.core.util.GlucoseFormatter
+import com.mohgwatch.phone.ui.components.DaySummaryCard
+import com.mohgwatch.phone.ui.components.rememberDaySummary
 import com.mohgwatch.phone.data.CredentialStore
 import com.mohgwatch.phone.data.NightTestManager
 import com.mohgwatch.phone.data.ReadinessIssue
@@ -209,6 +211,14 @@ fun StatusScreen(onNavigate: (Screen) -> Unit) {
                         textAlign = TextAlign.Center
                     )
                 }
+            }
+        }
+
+        if (settings.daySummaryOnStatus) {
+            val today = java.time.LocalDate.now(com.mohgwatch.phone.data.history.HistoryCsv.POLAND)
+            rememberDaySummary(today, settings).value?.let {
+                Spacer(modifier = Modifier.height(16.dp))
+                DaySummaryCard(it, settings)
             }
         }
 

@@ -76,6 +76,9 @@ interface HistoryDao {
     @Insert
     suspend fun insertInjection(injection: Injection): Long
 
+    @Insert
+    suspend fun insertInjections(injections: List<Injection>)
+
     @Update
     suspend fun updateInjection(injection: Injection)
 
@@ -90,6 +93,9 @@ interface HistoryDao {
 
     @Query("SELECT * FROM injections WHERE timestamp >= :from ORDER BY timestamp")
     suspend fun injectionsSince(from: Long): List<Injection>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM injections WHERE type = 'NIGHT' AND timestamp >= :from)")
+    suspend fun hasBasal(from: Long): Boolean
 
     @Query("SELECT multiplier FROM injections WHERE type = 'BOLUS' AND multiplier IS NOT NULL ORDER BY timestamp DESC, id DESC LIMIT 1")
     suspend fun lastMultiplier(): Double?

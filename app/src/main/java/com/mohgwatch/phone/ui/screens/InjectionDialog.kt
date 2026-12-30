@@ -1,9 +1,11 @@
 package com.mohgwatch.phone.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -19,6 +21,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.mohgwatch.core.util.InjectionSiteHelper
 import com.mohgwatch.phone.data.history.BolusSuggestion
 import com.mohgwatch.phone.data.history.FieldError
 import com.mohgwatch.phone.data.history.HistoryCsv
@@ -114,7 +117,8 @@ fun InjectionDialog(
                         InjectionField.CARBS -> NumberField(draft.carbs, "Węglowodany", "g", errors[field], field) {
                             text -> update(field) { it.copy(carbs = text) }
                         }
-                        InjectionField.INSULIN -> InsulinField(draft.insulin, hint?.units ?: basalHint,
+                        InjectionField.INSULIN -> {
+                            InsulinField(draft.insulin, hint?.units ?: basalHint,
                             when {
                                 hint != null -> hintExplanation(hint, step, "j")
                                 basalHint != null && draft.insulin.isBlank() ->
@@ -125,6 +129,9 @@ fun InjectionDialog(
                             onOpenWheel = if (insulinWheel) { { picker = Picker.INSULIN } } else null,
                             onAccept = { units -> update(field) { InjectionForm.accept(it, units) } },
                             onChange = { text -> update(field) { it.copy(insulin = text) } })
+                            // Only a reminder for a new injection; it is not part of the log.
+                            if (initial.id == 0L) SiteHint(basal = draft.type == InjectionType.NIGHT)
+                        }
                         InjectionField.MULTIPLIER -> if (multiplierWheel) {
                             TapField(draft.multiplier, "Aktualny mnożnik",
                                 errors[field]?.let { errorText(field, it) }) { picker = Picker.MULTIPLIER }
@@ -204,6 +211,29 @@ fun InjectionDialog(
             update(InjectionField.MULTIPLIER) { it.copy(multiplier = value) }
         }
         null -> Unit
+    }
+}
+
+/** Today's place from the rotation, drawn like on the widget: seen when looking down at your own body. */
+@Composable
+private fun SiteHint(basal: Boolean) {
+    val today = InjectionSiteHelper.getTodayCycleIndex()
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            InjectionSiteHelper.GRID_SLOTS.forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    row.forEach { slot ->
+                        Box(Modifier.size(20.dp, 13.dp).background(
+                            if (slot == today) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                            RoundedCornerShape(3.dp)))
+                    }
+                }
+            }
+        }
+        Column(Modifier.weight(1f)) {
+            Text("Miejsce wkłucia na dziś", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(InjectionSiteHelper.getSiteName(today, basal), style = MaterialTheme.typography.bodyLarge)
+        }
     }
 }
 

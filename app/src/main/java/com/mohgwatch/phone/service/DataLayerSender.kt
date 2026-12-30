@@ -98,7 +98,8 @@ class DataLayerSender(private val context: Context, private val cycleId: () -> S
         pattern: com.mohgwatch.core.model.TrendVibrationPattern? = null,
         preview: Boolean = false,
         measurementTimestamp: Long? = null,
-        test: Boolean = false
+        test: Boolean = false,
+        repeat: Boolean = false
     ) {
         operation("haptic_alert") {
             val request = PutDataMapRequest.create(DataLayerPaths.HAPTIC_ALERT).apply {
@@ -108,6 +109,7 @@ class DataLayerSender(private val context: Context, private val cycleId: () -> S
                 pattern?.let { dataMap.putString(DataLayerPaths.Keys.HAPTIC_PATTERN, it.name) }
                 dataMap.putBoolean(DataLayerPaths.Keys.HAPTIC_PREVIEW, preview)
                 dataMap.putBoolean(DataLayerPaths.Keys.IS_TEST, test)
+                dataMap.putBoolean(DataLayerPaths.Keys.IS_REPEAT, repeat)
                 if (glucoseValue != null) {
                     dataMap.putFloat(DataLayerPaths.Keys.GLUCOSE_VALUE, glucoseValue)
                 }

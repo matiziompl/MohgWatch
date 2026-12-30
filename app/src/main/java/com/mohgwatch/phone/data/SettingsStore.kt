@@ -109,6 +109,17 @@ class SettingsStore(private val context: Context) {
         val XDRIP_SENSOR_START = longPreferencesKey("xdrip_sensor_start")
         val XDRIP_SENSOR_END = longPreferencesKey("xdrip_sensor_end")
         val XDRIP_SENSOR_LIFETIME_HOURS = intPreferencesKey("xdrip_sensor_lifetime_hours")
+        val URGENT_LOW_ENABLED = booleanPreferencesKey("urgent_low_enabled")
+        val URGENT_LOW_MG_DL = intPreferencesKey("urgent_low_mg_dl")
+        val URGENT_LOW_REPEAT_MINUTES = intPreferencesKey("urgent_low_repeat_minutes")
+        val PREDICT_LOW_ENABLED = booleanPreferencesKey("predict_low_enabled")
+        val BASAL_REMINDER_ENABLED = booleanPreferencesKey("basal_reminder_enabled")
+        val BASAL_REMINDER_TIME = stringPreferencesKey("basal_reminder_time")
+        val SENSOR_END_REMINDER_ENABLED = booleanPreferencesKey("sensor_end_reminder_enabled")
+        val CHART_TARGET_LOW = intPreferencesKey("chart_target_low")
+        val CHART_TARGET_HIGH = intPreferencesKey("chart_target_high")
+        val DAY_SUMMARY_ON_HOME = booleanPreferencesKey("day_summary_on_home")
+        val DAY_SUMMARY_ON_STATUS = booleanPreferencesKey("day_summary_on_status")
         val PATIENT_NAME = stringPreferencesKey("patient_name")
         val PATIENT_BIRTH_DATE = stringPreferencesKey("patient_birth_date")
     }
@@ -236,6 +247,17 @@ class SettingsStore(private val context: Context) {
             xdripSensorStartMillis = (prefs[Keys.XDRIP_SENSOR_START] ?: 0L).coerceAtLeast(0L),
             xdripSensorEndMillis = (prefs[Keys.XDRIP_SENSOR_END] ?: 0L).coerceAtLeast(0L),
             xdripSensorLifetimeHours = (prefs[Keys.XDRIP_SENSOR_LIFETIME_HOURS] ?: 240).coerceIn(1, SensorLife.MAX_LIFETIME_HOURS),
+            urgentLowEnabled = prefs[Keys.URGENT_LOW_ENABLED] ?: true,
+            urgentLowMgDl = (prefs[Keys.URGENT_LOW_MG_DL] ?: 54).coerceIn(UserSettings.URGENT_LOW_RANGE),
+            urgentLowRepeatMinutes = (prefs[Keys.URGENT_LOW_REPEAT_MINUTES] ?: 5).coerceIn(UserSettings.URGENT_LOW_REPEAT_RANGE),
+            predictLowEnabled = prefs[Keys.PREDICT_LOW_ENABLED] ?: true,
+            basalReminderEnabled = prefs[Keys.BASAL_REMINDER_ENABLED] ?: true,
+            basalReminderTime = nightTime(prefs[Keys.BASAL_REMINDER_TIME], "23:00"),
+            sensorEndReminderEnabled = prefs[Keys.SENSOR_END_REMINDER_ENABLED] ?: true,
+            chartTargetLowMgDl = (prefs[Keys.CHART_TARGET_LOW] ?: 70).coerceIn(UserSettings.CHART_TARGET_LOW_RANGE),
+            chartTargetHighMgDl = (prefs[Keys.CHART_TARGET_HIGH] ?: 180).coerceIn(UserSettings.CHART_TARGET_HIGH_RANGE),
+            daySummaryOnHome = prefs[Keys.DAY_SUMMARY_ON_HOME] ?: true,
+            daySummaryOnStatus = prefs[Keys.DAY_SUMMARY_ON_STATUS] ?: true,
             patientName = (prefs[Keys.PATIENT_NAME] ?: "").take(UserSettings.PATIENT_NAME_MAX_LENGTH),
             patientBirthDate = prefs[Keys.PATIENT_BIRTH_DATE]?.takeIf(PatientProfile::isValidBirthDate) ?: ""
         )
@@ -321,6 +343,17 @@ class SettingsStore(private val context: Context) {
         prefs[Keys.XDRIP_SENSOR_START] = settings.xdripSensorStartMillis.coerceAtLeast(0L)
         prefs[Keys.XDRIP_SENSOR_END] = settings.xdripSensorEndMillis.coerceAtLeast(0L)
         prefs[Keys.XDRIP_SENSOR_LIFETIME_HOURS] = settings.xdripSensorLifetimeHours.coerceIn(1, SensorLife.MAX_LIFETIME_HOURS)
+        prefs[Keys.URGENT_LOW_ENABLED] = settings.urgentLowEnabled
+        prefs[Keys.URGENT_LOW_MG_DL] = settings.urgentLowMgDl.coerceIn(UserSettings.URGENT_LOW_RANGE)
+        prefs[Keys.URGENT_LOW_REPEAT_MINUTES] = settings.urgentLowRepeatMinutes.coerceIn(UserSettings.URGENT_LOW_REPEAT_RANGE)
+        prefs[Keys.PREDICT_LOW_ENABLED] = settings.predictLowEnabled
+        prefs[Keys.BASAL_REMINDER_ENABLED] = settings.basalReminderEnabled
+        prefs[Keys.BASAL_REMINDER_TIME] = settings.basalReminderTime
+        prefs[Keys.SENSOR_END_REMINDER_ENABLED] = settings.sensorEndReminderEnabled
+        prefs[Keys.CHART_TARGET_LOW] = settings.chartTargetLowMgDl.coerceIn(UserSettings.CHART_TARGET_LOW_RANGE)
+        prefs[Keys.CHART_TARGET_HIGH] = settings.chartTargetHighMgDl.coerceIn(UserSettings.CHART_TARGET_HIGH_RANGE)
+        prefs[Keys.DAY_SUMMARY_ON_HOME] = settings.daySummaryOnHome
+        prefs[Keys.DAY_SUMMARY_ON_STATUS] = settings.daySummaryOnStatus
         prefs[Keys.PATIENT_NAME] = settings.patientName.take(UserSettings.PATIENT_NAME_MAX_LENGTH)
         prefs[Keys.PATIENT_BIRTH_DATE] = settings.patientBirthDate.takeIf(PatientProfile::isValidBirthDate) ?: ""
     }

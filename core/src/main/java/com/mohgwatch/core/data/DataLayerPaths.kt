@@ -24,6 +24,8 @@ object DataLayerPaths {
         const val HAPTIC_PATTERN = "haptic_pattern"
         const val HAPTIC_PREVIEW = "haptic_preview"
         const val IS_TEST = "is_test"
+        /** The same measurement may alarm again: an urgent low is repeated until it ends. */
+        const val IS_REPEAT = "is_repeat"
         const val SHOW_NOTIFICATION = "show_notification"
         const val MEASUREMENT_TIMESTAMP = "measurement_timestamp"
         const val SENSOR_VALUE = "sensor_value"

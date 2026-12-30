@@ -202,7 +202,8 @@ class DataLayerListenerService : WearableListenerService() {
                 eventTimestamp = dataMap.getLong(DataLayerPaths.Keys.TIMESTAMP),
                 measurementTimestamp = measurementTimestamp,
                 // Preserve arrival order before settings IO; check the configured limit before playback.
-                nowMillis = System.currentTimeMillis(), measurementTimeoutMillis = 60 * 60_000L) ?: return
+                nowMillis = System.currentTimeMillis(), measurementTimeoutMillis = 60 * 60_000L,
+                repeat = dataMap.getBoolean(DataLayerPaths.Keys.IS_REPEAT, false)) ?: return
             getSharedPreferences("mohgwatch_alert_delivery", MODE_PRIVATE).edit()
                 .putLong("last_event_timestamp", glucoseAlertNotifications.lastEventTimestamp)
                 .putLong("last_measurement_timestamp", glucoseAlertNotifications.lastMeasurementTimestamp).apply()

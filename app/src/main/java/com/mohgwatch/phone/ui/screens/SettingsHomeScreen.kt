@@ -44,7 +44,7 @@ fun SettingsHomeScreen(onBack: () -> Unit) {
             Text("Wykres", style = MaterialTheme.typography.titleMedium)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Domyślny zakres", style = MaterialTheme.typography.bodyLarge)
-                Text("Z tym zakresem otwiera się wykres; przyciski pod wykresem zmieniają go tylko do zamknięcia aplikacji.",
+                Text("Z tym zakresem otwiera się wykres; lista pod wykresem zmienia go tylko do zamknięcia aplikacji.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     UserSettings.HOME_CHART_RANGES.forEach { option ->
@@ -52,7 +52,7 @@ fun SettingsHomeScreen(onBack: () -> Unit) {
                             selected = settings.homeChartRange == option,
                             enabled = ready,
                             onClick = { save { it.copy(homeChartRange = option) } },
-                            label = { Text(if (option == 0) "Doba" else "$option h", Modifier.fillMaxWidth(),
+                            label = { Text(rangeLabel(option), Modifier.fillMaxWidth(),
                                 textAlign = TextAlign.Center, maxLines = 1) },
                             modifier = Modifier.weight(1f)
                         )
@@ -66,6 +66,28 @@ fun SettingsHomeScreen(onBack: () -> Unit) {
             Toggle("Godzina wstrzyknięcia zawsze widoczna",
                 "Godzina nad liczbą jednostek. Wyłączone: tylko podczas przytrzymania wykresu.",
                 settings.chartInjectionTimeAlways, ready) { value -> save { it.copy(chartInjectionTimeAlways = value) } }
+        }
+        SettingsCard(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Zielony zakres", style = MaterialTheme.typography.titleMedium)
+            Text("Zielone tło wykresu. Z tego zakresu liczone jest też podsumowanie dnia. Progi alarmów są osobno w Ustawienia → Glukoza i progi.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (ready) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    MgDlField("Od", settings.chartTargetLowMgDl, UserSettings.CHART_TARGET_LOW_RANGE,
+                        Modifier.weight(1f)) { value -> save { it.copy(chartTargetLowMgDl = value) } }
+                    MgDlField("Do", settings.chartTargetHighMgDl, UserSettings.CHART_TARGET_HIGH_RANGE,
+                        Modifier.weight(1f)) { value -> save { it.copy(chartTargetHighMgDl = value) } }
+                }
+            }
+        }
+        SettingsCard(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Podsumowanie dnia", style = MaterialTheme.typography.titleMedium)
+            Text("Czas w zielonym zakresie, średnia i liczba spadków poniżej zakresu trwających co najmniej 15 min.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Toggle("Na karcie Główna", "W prawym górnym rogu, obok odczytu.",
+                settings.daySummaryOnHome, ready) { value -> save { it.copy(daySummaryOnHome = value) } }
+            Toggle("Na karcie Status", "Osobny kafelek pod odczytem.",
+                settings.daySummaryOnStatus, ready) { value -> save { it.copy(daySummaryOnStatus = value) } }
         }
         SettingsCard(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Linie pomocnicze", style = MaterialTheme.typography.titleMedium)
@@ -182,7 +204,7 @@ private fun InjectionLinesField(mode: ChartOverlayMode, enabled: Boolean, onSele
 
 /** Whole mg/dL; saved only while the number is inside [range], otherwise the field shows the allowed range. */
 @Composable
-private fun MgDlField(label: String, value: Int, range: IntRange, modifier: Modifier, onSave: (Int) -> Unit) {
+internal fun MgDlField(label: String, value: Int, range: IntRange, modifier: Modifier, onSave: (Int) -> Unit) {
     var text by remember { mutableStateOf(value.toString()) }
     val number = text.toIntOrNull()
     val valid = number != null && number in range

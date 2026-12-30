@@ -39,6 +39,7 @@ class AlarmRulesServiceTest {
         GlucoseSyncState.history.value = emptyList()
         GlucoseSyncState.lastSyncTimestamp.value = 0L
         GlucoseSyncState.lastError.value = null
+        AlertSnooze.set(org.robolectric.RuntimeEnvironment.getApplication(), 0L)
     }
 
     private fun low(timestamp: Long) = GlucoseReading(55f, TrendArrow.STABLE, timestamp, false, true)
@@ -67,6 +68,98 @@ class AlarmRulesServiceTest {
         val (first, second) = lowAlertAfterSecondReading(gapMillis = 9 * 60_000L)
         assertNotNull(first)
         assertEquals(first, second)
+    }
+
+    private fun reading(value: Float, timestamp: Long) = GlucoseReading(value, TrendArrow.STABLE, timestamp, false, value < 70f)
+    private fun lowAlertId() = alertId(GlucoseSyncService.ALERT_LOW_CHANNEL_ID)
+
+    @Test fun `an urgent low breaks the snooze, an ordinary low does not`() = runBlocking {
+        val now = System.currentTimeMillis()
+        AlertSnooze.set(service, now + 15 * 60_000L)
+        service.processReading(reading(60f, now - 60_000L))
+        assertNull(lowAlertId())
+        service.processReading(reading(50f, now))
+        assertNotNull(lowAlertId())
+        // Back above the urgent limit the snooze counts again.
+        service.processReading(reading(58f, now + 1_000L))
+        assertNull(lowAlertId())
+    }
+
+    @Test fun `an urgent low repeats in its own rhythm, also without a new reading`() = runBlocking {
+        val now = System.currentTimeMillis()
+        service.processReading(reading(50f, now - 2_000L))
+        val first = lowAlertId()
+        service.processReading(reading(49f, now - 1_000L))
+        assertNotNull(first)
+        assertEquals(first, lowAlertId())
+
+        com.mohgwatch.phone.data.WatchState.alertAck.value = com.mohgwatch.core.model.WatchAlertAck("LOW", now - 1_000L)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMinutes(5))
+        service.repeatUrgentLow()
+        assertNotEquals(first, lowAlertId())
+        assertNull("an old watch confirmation must not silence the repeat", com.mohgwatch.phone.data.WatchState.alertAck.value)
+    }
+
+    @Test fun `a new urgent low after a recovery alarms at once`() = runBlocking {
+        val now = System.currentTimeMillis()
+        service.processReading(reading(50f, now - 3_000L))
+        val first = lowAlertId()
+        service.processReading(reading(90f, now - 2_000L))
+        assertNull(lowAlertId())
+        service.processReading(reading(50f, now - 1_000L))
+        assertNotNull(lowAlertId())
+        assertNotEquals(first, lowAlertId())
+    }
+
+    @Test fun `urgent repeats resume after a service restart, an ordinary low stays quiet`() = runBlocking {
+        val now = System.currentTimeMillis()
+        // A restarted service only knows the stored reading; the source sends nothing new.
+        GlucoseSyncState.latestReading.value = reading(60f, now - 60_000L)
+        service.resumeUrgentLow()
+        assertNull(lowAlertId())
+        GlucoseSyncState.latestReading.value = reading(50f, now - 60_000L)
+        service.resumeUrgentLow()
+        val first = lowAlertId()
+        assertNotNull(first)
+        service.resumeUrgentLow()
+        assertEquals(first, lowAlertId())
+    }
+
+    @Test fun `the urgent text is replaced without a new alarm when the glucose rises a little`() = runBlocking {
+        fun title() = service.getSystemService(NotificationManager::class.java).activeNotifications
+            .first { it.id == lowAlertId() }.notification.extras.getString(android.app.Notification.EXTRA_TITLE)
+        val now = System.currentTimeMillis()
+        service.processReading(reading(50f, now - 2_000L))
+        val first = lowAlertId()
+        assertEquals("Pilnie niski cukier: 50 mg/dL", title())
+        service.processReading(reading(58f, now - 1_000L))
+        assertEquals(first, lowAlertId())
+        assertEquals("Uwaga na glukozę!", title())
+    }
+
+    @Test fun `the urgent alarm can be turned off`() = runBlocking {
+        val store = com.mohgwatch.phone.data.SettingsStore(service)
+        store.update { it.copy(urgentLowEnabled = false) }
+        val now = System.currentTimeMillis()
+        service.processReading(reading(50f, now - 1_000L))
+        val first = lowAlertId()
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMinutes(5))
+        service.repeatUrgentLow()
+        assertNotNull(first)
+        assertEquals(first, lowAlertId())
+        store.update { com.mohgwatch.core.model.UserSettings() }
+        Unit
+    }
+
+    @Test fun `a fall towards the low threshold is announced once and disappears when it stops`() = runBlocking {
+        val now = System.currentTimeMillis()
+        fun forecast() = service.getSystemService(NotificationManager::class.java).activeNotifications
+            .firstOrNull { it.id == Reminders.Kind.PREDICTED_LOW.id }
+        listOf(100f to 15, 94f to 10, 88f to 5).forEach { (value, ago) -> service.processReading(reading(value, now - ago * 60_000L)) }
+        assertNotNull(forecast())
+        assertNull(lowAlertId())
+        service.processReading(reading(95f, now))
+        assertNull(forecast())
     }
 
     @Test fun `first network error is silent but a rejected login alarms at once and only once`() = runBlocking {

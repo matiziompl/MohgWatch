@@ -35,9 +35,9 @@ import com.mohgwatch.phone.data.CredentialStore
 import com.mohgwatch.phone.data.SettingsExport
 import com.mohgwatch.phone.data.SettingsStore
 import com.mohgwatch.phone.service.GlucoseSyncService
+import com.mohgwatch.phone.service.SettingsImport
 import com.mohgwatch.phone.service.DataLayerSender
 import com.mohgwatch.phone.ui.theme.ErrorRed
-import com.mohgwatch.phone.widget.WidgetUpdateHelper
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -95,19 +95,7 @@ fun SettingsAccountScreen(onBack: () -> Unit, onNavigateToLogin: () -> Unit) {
                         var saved = false
                         settingsStatus = "Importuję ustawienia…"
                         try {
-                            val toSave = withContext(Dispatchers.IO) {
-                                settingsStore.update { SettingsExport.forImport(imported, it) }
-                            }
-                            saved = true
-                            if (!toSave.isSyncEnabled) {
-                                GlucoseSyncService.stop(context)
-                            } else if (withContext(Dispatchers.IO) { credentialStore.isReady(toSave.dataSource) }) {
-                                GlucoseSyncService.start(context)
-                            }
-                            withContext(Dispatchers.IO) {
-                                DataLayerSender(context).sendSettings(toSave)
-                                WidgetUpdateHelper.updateAllWidgets(context)
-                            }
+                            SettingsImport.apply(context, imported) { saved = true }
                             settingsStatus = "Ustawienia zaimportowano na telefonie."
                         } catch (cancelled: CancellationException) {
                             throw cancelled

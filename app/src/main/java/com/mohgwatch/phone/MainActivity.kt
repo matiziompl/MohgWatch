@@ -184,7 +184,8 @@ fun MohgWatchNavigation(historyTabEnabled: Boolean = true, openExport: Boolean =
                 Screen.NotificationSounds to NotificationSettingsSection.SOUNDS,
                 Screen.NotificationNight to NotificationSettingsSection.NIGHT,
                 Screen.NotificationConnection to NotificationSettingsSection.CONNECTION,
-                Screen.NotificationWrist to NotificationSettingsSection.WRIST
+                Screen.NotificationWrist to NotificationSettingsSection.WRIST,
+                Screen.NotificationReminders to NotificationSettingsSection.REMINDERS
             ).forEach { (screen, section) ->
                 composable(screen.route) {
                     SettingsNotificationsScreen(section, onBack,

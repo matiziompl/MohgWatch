@@ -160,8 +160,7 @@ fun CsvExportCard() {
     }
 }
 
-@Composable
-private fun retentionLabel(days: Int): String = when (days) {
+internal fun retentionLabel(days: Int): String = when (days) {
     365 -> "1 rok"
     730 -> "2 lata"
     else -> "$days dni"

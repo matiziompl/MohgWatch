@@ -36,6 +36,10 @@ object InjectionSiteHelper {
         else -> ""
     }
 
+    /** The two halves of [getSiteName]: a bolus goes into the abdomen, the basal dose into the thigh. */
+    fun getSiteName(cycleIndex: Int, basal: Boolean): String =
+        getSiteName(cycleIndex).split(" - ").let { if (basal) it.last() else it.first() }
+
     fun getShortSiteName(cycleIndex: Int): String = when (cycleIndex) {
         0 -> "Lewy dół (brzuch/udo)"
         1 -> "Prawy dół (brzuch/udo)"

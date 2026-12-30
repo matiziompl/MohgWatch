@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.mohgwatch.core.model.AlarmSoundType
 import com.mohgwatch.core.model.DataSource
+import com.mohgwatch.core.model.LowPrediction
 import com.mohgwatch.core.model.SoundRepeat
 import com.mohgwatch.core.model.soundRepeat
 import com.mohgwatch.core.model.withSoundRepeat
@@ -41,7 +42,8 @@ enum class NotificationSettingsSection(val title: String) {
     SOUNDS("Dźwięki telefonu"),
     NIGHT("Tryb nocny"),
     CONNECTION("Brak danych i rozłączenia"),
-    WRIST("Nadgarstek i wyciszanie")
+    WRIST("Nadgarstek i wyciszanie"),
+    REMINDERS("Przypomnienia")
 }
 
 @Composable
@@ -113,6 +115,41 @@ fun SettingsNotificationsScreen(
                         Spacer(Modifier.height(16.dp))
                         OutlinedButton(onClick = onChangeThresholds, modifier = Modifier.fillMaxWidth()) {
                             Text("Zmień progi")
+                        }
+                    }
+                    if (currentSettings.notifyOutOfRange) {
+                        SettingsCard {
+                            NotificationToggle(
+                                title = "Pilny niski cukier",
+                                description = "Dodatkowy alarm przy bardzo niskim cukrze. Działa także podczas wyciszenia z ekranu Status i powtarza się, dopóki cukier nie wzrośnie. „Pomiń” przerywa dźwięk tylko do następnej powtórki.",
+                                checked = currentSettings.urgentLowEnabled,
+                                onCheckedChange = { checked -> save { it.copy(urgentLowEnabled = checked) } }
+                            )
+                            if (currentSettings.urgentLowEnabled) {
+                                Spacer(Modifier.height(16.dp))
+                                MgDlField("Alarm poniżej", currentSettings.urgentLowMgDl, UserSettings.URGENT_LOW_RANGE,
+                                    Modifier.fillMaxWidth()) { value -> save { it.copy(urgentLowMgDl = value) } }
+                                Spacer(Modifier.height(16.dp))
+                                var repeat by remember(currentSettings.urgentLowRepeatMinutes) {
+                                    mutableIntStateOf(currentSettings.urgentLowRepeatMinutes)
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Powtarzaj co", modifier = Modifier.weight(1f))
+                                    Text("$repeat min", fontWeight = FontWeight.Bold)
+                                }
+                                Slider(value = repeat.toFloat(), onValueChange = { repeat = it.roundToInt() },
+                                    onValueChangeFinished = { save { it.copy(urgentLowRepeatMinutes = repeat) } },
+                                    valueRange = UserSettings.URGENT_LOW_REPEAT_RANGE.first.toFloat()..UserSettings.URGENT_LOW_REPEAT_RANGE.last.toFloat(),
+                                    steps = UserSettings.URGENT_LOW_REPEAT_RANGE.last - UserSettings.URGENT_LOW_REPEAT_RANGE.first - 1)
+                            }
+                        }
+                        SettingsCard {
+                            NotificationToggle(
+                                title = "Prognoza niskiego cukru",
+                                description = "Zwykłe powiadomienie, gdy przy obecnym tempie cukier spadnie poniżej progu niskiego cukru w ciągu ${LowPrediction.HORIZON_MINUTES} min. Najwyżej raz na pół godziny. To szacunek z ostatnich 15 min, a nie prognoza sensora.",
+                                checked = currentSettings.predictLowEnabled,
+                                onCheckedChange = { checked -> save { it.copy(predictLowEnabled = checked) } }
+                            )
                         }
                     }
                 }
@@ -348,6 +385,39 @@ fun SettingsNotificationsScreen(
                             Text("Otwórz diagnostykę")
                         }
                     }
+                }
+
+                NotificationSettingsSection.REMINDERS -> {
+                    SettingsCard {
+                        NotificationToggle(
+                            title = "Insulina bazowa",
+                            description = "Przypomnij, gdy o wybranej godzinie w dzienniku nie ma dawki bazowej z ostatnich 12 godzin.",
+                            checked = currentSettings.basalReminderEnabled,
+                            onCheckedChange = { checked -> save { it.copy(basalReminderEnabled = checked) } }
+                        )
+                        if (currentSettings.basalReminderEnabled) {
+                            var picking by remember { mutableStateOf(false) }
+                            if (picking) {
+                                val shown = LocalTime.parse(currentSettings.basalReminderTime)
+                                TimePickDialog(shown.hour, shown.minute, onDismiss = { picking = false }) { hour, minute ->
+                                    picking = false
+                                    save { it.copy(basalReminderTime = LocalTime.of(hour, minute).toString()) }
+                                }
+                            }
+                            Spacer(Modifier.height(16.dp))
+                            TapField(currentSettings.basalReminderTime, "Godzina", null) { picking = true }
+                        }
+                    }
+                    SettingsCard {
+                        NotificationToggle(
+                            title = "Koniec sensora",
+                            description = "Przypomnij dzień i 2 godziny przed końcem. Działa dla xDrip+, gdy w Ustawienia → Profil wpisana jest data założenia lub zakończenia sensora.",
+                            checked = currentSettings.sensorEndReminderEnabled,
+                            onCheckedChange = { checked -> save { it.copy(sensorEndReminderEnabled = checked) } }
+                        )
+                    }
+                    Text("Przypomnienia działają, gdy włączona jest synchronizacja, i mogą przyjść kilka minut po czasie.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
 
                 NotificationSettingsSection.WRIST -> {

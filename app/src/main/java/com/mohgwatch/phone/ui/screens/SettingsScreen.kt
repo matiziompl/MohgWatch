@@ -40,12 +40,12 @@ fun SettingsScreen(onNavigate: (Screen) -> Unit) {
         MenuGroup("Wygląd", listOf(
             MenuDestination(Screen.SettingsTheme, "Telefon", "Motyw i kolory", Icons.Filled.Palette),
             MenuDestination(Screen.SettingsWidgets, "Widżety", "Kolory widżetów i wartości glukozy", Icons.Filled.Widgets),
-            MenuDestination(Screen.SettingsHome, "Karta Główna", "Zakładka, wykres, linie wstrzyknięć i pomocnicze", Icons.Filled.Home),
+            MenuDestination(Screen.SettingsHome, "Karta Główna", "Wykres, zielony zakres, podsumowanie dnia i linie", Icons.Filled.Home),
             MenuDestination(Screen.SettingsStatus, "Status", "Nagłówek i przyciski ekranu Status", Icons.Filled.Dashboard),
             MenuDestination(Screen.SettingsOngoingNotification, "Stałe powiadomienie", "Odczyt w tytule, delta, zegarek i wykres", Icons.Filled.NotificationsActive))),
         MenuGroup("Konto", listOf(
             MenuDestination(Screen.SettingsAccount, "Profil", "Dane pacjenta, źródło danych, konto, eksport i import ustawień", Icons.Filled.Person),
-            MenuDestination(Screen.SettingsExport, "Eksport danych", "Automatyczny eksport, raport PDF i pliki CSV", Icons.Filled.Description))),
+            MenuDestination(Screen.SettingsExport, "Eksport danych", "Automatyczny eksport, przywracanie, raport PDF i pliki CSV", Icons.Filled.Description))),
         MenuGroup("Diagnostyka", listOf(
             MenuDestination(Screen.Diagnostics, "Diagnostyka i testy", "Pomiar nocny, logi, testy i symulacje", Icons.Filled.Science)))
     ), onNavigate, footer = "Wersja v${BuildConfig.VERSION_NAME}", sourceCodeUrl = SOURCE_CODE_URL)
@@ -54,12 +54,13 @@ fun SettingsScreen(onNavigate: (Screen) -> Unit) {
 @Composable
 fun NotificationsMenuScreen(onNavigate: (Screen) -> Unit) {
     SettingsMenu("Powiadomienia", listOf(MenuGroup(null, listOf(
-        MenuDestination(Screen.NotificationGlucose, "Alarmy glukozy", "Włączanie alarmów i powiadomień zegarka", Icons.Filled.NotificationsActive),
+        MenuDestination(Screen.NotificationGlucose, "Alarmy glukozy", "Alarmy, pilny niski cukier i prognoza", Icons.Filled.NotificationsActive),
         MenuDestination(Screen.NotificationHaptics, "Wibracje zegarka", "Niski, wysoki cukier i powrót do zakresu", Icons.Filled.Vibration),
         MenuDestination(Screen.NotificationSounds, "Dźwięki telefonu", "Wybór dźwięków, głośność i opóźnienie", Icons.AutoMirrored.Filled.VolumeUp),
         MenuDestination(Screen.NotificationNight, "Tryb nocny", "Godziny nocy i nocne alarmy telefonu", Icons.Filled.Bedtime),
         MenuDestination(Screen.NotificationConnection, "Brak danych i rozłączenia", "Alarmy utraty połączenia i starych pomiarów", Icons.Filled.WifiOff),
-        MenuDestination(Screen.NotificationWrist, "Nadgarstek i wyciszanie", "Zdjęcie zegarka i wyciszanie telefonu", Icons.Filled.Watch)
+        MenuDestination(Screen.NotificationWrist, "Nadgarstek i wyciszanie", "Zdjęcie zegarka i wyciszanie telefonu", Icons.Filled.Watch),
+        MenuDestination(Screen.NotificationReminders, "Przypomnienia", "Insulina bazowa i koniec sensora", Icons.Filled.Alarm)
     ))), onNavigate)
 }
 

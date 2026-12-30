@@ -83,6 +83,32 @@ internal class AlertPlayer(
         alertIds.clear()
     }
 
+    private fun notification(channelId: String, alertId: Int, title: String, content: String): android.app.Notification {
+        val pendingIntent = PendingIntent.getActivity(context, alertId, Intent(context, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val muteIntent = Intent(context, GlucoseSyncService::class.java).setAction(GlucoseSyncService.ACTION_MUTE_ALERT)
+            .putExtra(EXTRA_ALERT_ID, alertId)
+        val mutePendingIntent = PendingIntent.getService(context, alertId, muteIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        return NotificationCompat.Builder(context, channelId)
+            .setContentTitle(title)
+            .setContentText(content)
+            .setSmallIcon(R.drawable.ic_glucose)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setSilent(true)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Pomiń (Wycisz)", mutePendingIntent)
+            .setDeleteIntent(mutePendingIntent)
+            .build()
+    }
+
+    /** Changes the text of a visible alarm; its sound and buttons stay as they are. */
+    fun updateText(type: AlarmSoundType, title: String, content: String) {
+        val alertId = alertIds[type] ?: return
+        if (manager.activeNotifications.any { it.id == alertId }) manager.notify(alertId, notification(channelOf(type), alertId, title, content))
+    }
+
     /** [forceMode] ("day" or "night") plays a sound test: at once, at that volume and without the muting rules. */
     @Synchronized fun show(
         type: AlarmSoundType, title: String, content: String, forceMode: String? = null,
@@ -94,24 +120,7 @@ internal class AlertPlayer(
         stopSound()
         val alertId = nextAlertId.incrementAndGet()
         alertIds[type] = alertId
-        val pendingIntent = PendingIntent.getActivity(context, alertId, Intent(context, MainActivity::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val muteIntent = Intent(context, GlucoseSyncService::class.java).setAction(GlucoseSyncService.ACTION_MUTE_ALERT)
-            .putExtra(EXTRA_ALERT_ID, alertId)
-        val mutePendingIntent = PendingIntent.getService(context, alertId, muteIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val notification = NotificationCompat.Builder(context, channelId)
-            .setContentTitle(if (forceMode != null || test) "$title (Test)" else title)
-            .setContentText(content)
-            .setSmallIcon(R.drawable.ic_glucose)
-            .setContentIntent(pendingIntent)
-            .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setSilent(true)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Pomiń (Wycisz)", mutePendingIntent)
-            .setDeleteIntent(mutePendingIntent)
-            .build()
-        manager.notify(alertId, notification)
+        manager.notify(alertId, notification(channelId, alertId, if (forceMode != null || test) "$title (Test)" else title, content))
         val pm = context.getSystemService(android.os.PowerManager::class.java)
         val wakeLock = pm.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "MohgWatch::AlertWakeLock")
         wakeLock.setReferenceCounted(false)
@@ -145,7 +154,8 @@ internal class AlertPlayer(
                         val confirmed = expectedAck != null && WatchState.alertAck.value == expectedAck
                         val current = if (test) GlucoseSyncState.testReading.value else GlucoseSyncState.latestReading.value
                         val now = System.currentTimeMillis()
-                        if (expected != null && AlertSnooze.isActive(context, now)) {
+                        val urgent = type == AlarmSoundType.LOW && current != null && settings.isUrgentLow(current.value)
+                        if (expected != null && !urgent && AlertSnooze.isActive(context, now)) {
                             Diagnostics.record(context, "PHONE_ALERT_SOUND_SKIPPED", "channel=$channelId snoozed=true")
                             return false
                         }

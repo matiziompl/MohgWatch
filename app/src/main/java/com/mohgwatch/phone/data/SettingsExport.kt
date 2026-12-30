@@ -61,7 +61,13 @@ internal object SettingsExport {
             }
             require(homeChartRange in UserSettings.HOME_CHART_RANGES) { "Invalid home chart range" }
             require(xdripSensorStartMillis >= 0L && xdripSensorEndMillis >= 0L && xdripSensorLifetimeHours in 1..SensorLife.MAX_LIFETIME_HOURS) { "Invalid sensor life" }
-            require(NIGHT_TIME.matches(nightStartTime) && NIGHT_TIME.matches(nightEndTime))
+            require(NIGHT_TIME.matches(nightStartTime) && NIGHT_TIME.matches(nightEndTime) && NIGHT_TIME.matches(basalReminderTime))
+            require(urgentLowMgDl in UserSettings.URGENT_LOW_RANGE && urgentLowRepeatMinutes in UserSettings.URGENT_LOW_REPEAT_RANGE) {
+                "Invalid urgent low alarm"
+            }
+            require(chartTargetLowMgDl in UserSettings.CHART_TARGET_LOW_RANGE && chartTargetHighMgDl in UserSettings.CHART_TARGET_HIGH_RANGE) {
+                "Invalid chart target range"
+            }
         }
         return settings
     }

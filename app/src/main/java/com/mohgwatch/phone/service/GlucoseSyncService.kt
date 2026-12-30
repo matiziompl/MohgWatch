@@ -203,6 +203,10 @@ class GlucoseSyncService : Service() {
     @Volatile private var networkBlocked: Boolean? = null
     @Volatile private var blockedNetwork: android.net.Network? = null
     @Volatile private var snoozedHazard: GlucoseRange? = null
+    /** Elapsed time of the last urgent-low alarm; null when the next urgent reading must alarm at once. */
+    private var urgentAlarmAt: Long? = null
+    private var urgentRepeatJob: Job? = null
+    private var predictionShownAt: Long? = null
     private lateinit var alerts: AlertPlayer
 
     @Synchronized private fun updatePersistentWakeLock(enabled: Boolean) {
@@ -590,6 +594,8 @@ class GlucoseSyncService : Service() {
                             dataLayerSender.requestWristCheck()
                         }
                     }
+                    // Every cycle wakes the phone anyway, so reminders need no alarms of their own.
+                    launch { withTimeoutOrNull(5_000L) { Reminders.check(this@GlucoseSyncService, settings, System.currentTimeMillis()) } }
                     Diagnostics.record(this@GlucoseSyncService, "SYNC_STAGE", "credentials_and_cache source=${settings.dataSource}", cycle)
                     val success = if (settings.dataSource == DataSource.XDRIP) {
                         selectAccount(XDRIP_ACCOUNT_KEY)
@@ -621,6 +627,9 @@ class GlucoseSyncService : Service() {
                 Diagnostics.record(this@GlucoseSyncService, "SYNC_ERROR", Diagnostics.error(error), cycle)
                 reportCycleFailure(DisconnectReason.API_ERROR, "Błąd synchronizacji: ${error.javaClass.simpleName}")
             } finally {
+                if (!destroyed && !stopping && outcome != "disabled") withContext(NonCancellable) {
+                    runCatching { withTimeoutOrNull(10_000L) { resumeUrgentLow() } }
+                }
                 val held = wakeLock.isHeld
                 if (held) wakeLock.release()
                 Diagnostics.record(this@GlucoseSyncService, "WAKELOCK_RELEASED", "type=sync wasHeld=$held held=${wakeLock.isHeld}", cycle)
@@ -660,6 +669,7 @@ class GlucoseSyncService : Service() {
         apiClient.clearSession()
         glucoseRange = GlucoseRange.NORMAL
         phoneAlertContext = null
+        urgentAlarmAt = null
         lastGraphFetch = 0L
         alerts.cancelGlucose()
         if (switched) {
@@ -898,6 +908,7 @@ class GlucoseSyncService : Service() {
                     // The first test starts from a clean state, whatever the real glucose is.
                     glucoseRange = GlucoseRange.NORMAL
                     phoneAlertContext = null
+                    urgentAlarmAt = null
                     testUsedAlarms = true
                 }
                 handleGlucoseAlarms(reading, previous, settingsStore.getSettings(), System.currentTimeMillis(), test = true)
@@ -924,6 +935,7 @@ class GlucoseSyncService : Service() {
         glucoseRange = GlucoseRange.NORMAL
         phoneAlertContext = null
         snoozedHazard = null
+        urgentAlarmAt = null
     }
 
     internal suspend fun processReading(
@@ -975,6 +987,7 @@ class GlucoseSyncService : Service() {
 
         Diagnostics.record(this, "MEASUREMENT", "timestamp=${reading.timestamp} ageMs=${now - reading.timestamp} fresh=$fresh", activeCycleId)
         handleGlucoseAlarms(reading, previousReading, settings, now)
+        warnBeforeLow(reading, settings, now)
 
         // Persisted history makes the next service instance re-evaluate a pending fresh hazard.
         if (fresh) handleConnect()
@@ -997,12 +1010,14 @@ class GlucoseSyncService : Service() {
     ) {
         val fresh = reading.isFreshAt(now, settings.staleAfterMillis)
         val range = GlucoseAlertPolicy.range(reading.value, settings.lowThreshold, settings.highThreshold)
+        val urgent = fresh && settings.isUrgentLow(reading.value)
+        val repeatMillis = settings.urgentLowRepeatMinutes * 60_000L
         if (!fresh || range == GlucoseRange.NORMAL || !settings.notifyOutOfRange) {
             alerts.cancelGlucose()
             phoneAlertContext = null
         }
         var newAlert = false
-        val snoozed = AlertSnooze.isActive(this, now)
+        val snoozed = !urgent && AlertSnooze.isActive(this, now)
         if (fresh && range != GlucoseRange.NORMAL && settings.notifyOutOfRange && snoozed) {
             // Keep silent but remember the hazard so the watch hears about it when the snooze ends.
             alerts.cancelGlucose()
@@ -1015,14 +1030,28 @@ class GlucoseSyncService : Service() {
             val muted = PhoneGlucoseAlertPolicy.shouldMute(settings, range, watchConnected,
                 WatchState.wristStatus.value == WristStatus.ON_WRIST, WatchState.lastUpdateTimestamp.value, now)
             val context = "${range.name}:${settings.isNightTime()}:$muted"
-            newAlert = newHazard || phoneAlertContext == null
+            // An urgent low keeps its own rhythm; readings come a few seconds early or late.
+            newAlert = if (urgent) newHazard || urgentAlarmAt.let { it == null || SystemClock.elapsedRealtime() - it >= repeatMillis - 30_000L }
+                else newHazard || phoneAlertContext == null
+            val low = range == GlucoseRange.LOW
+            val value = GlucoseFormatter.formatWithUnit(reading.value, settings.unit)
+            val title = "Uwaga na glukozę!"
+            val content = "Ostatni odczyt to $value (${if (low) "Niski" else "Wysoki"})"
             // Putting the watch on during a lasting hazard must not ring the phone again.
-            if (newAlert || (context != phoneAlertContext && !muted)) {
+            if (newAlert || (phoneAlertContext != null && context != phoneAlertContext && !muted)) {
                 alerts.cancelGlucose()
-                val low = range == GlucoseRange.LOW
-                alerts.show(if (low) AlarmSoundType.LOW else AlarmSoundType.HIGH, "Uwaga na glukozę!",
-                    "Ostatni odczyt to ${GlucoseFormatter.formatWithUnit(reading.value, settings.unit)} (${if (low) "Niski" else "Wysoki"})",
+                if (urgent) {
+                    urgentAlarmAt = SystemClock.elapsedRealtime()
+                    // A repeated alarm needs a new confirmation; the old one would keep the phone silent.
+                    WatchState.alertAck.value = null
+                    alerts.show(AlarmSoundType.LOW, "Pilnie niski cukier: $value",
+                        "Alarm powtarza się co ${settings.urgentLowRepeatMinutes} min, dopóki cukier nie wzrośnie.",
+                        measurementTimestamp = reading.timestamp, test = test)
+                } else alerts.show(if (low) AlarmSoundType.LOW else AlarmSoundType.HIGH, title, content,
                     measurementTimestamp = reading.timestamp, test = test)
+            } else if (low && !urgent && urgentRepeatJob != null) {
+                // No longer urgent: the notification must not promise further repeats.
+                alerts.updateText(AlarmSoundType.LOW, title, content)
             }
             phoneAlertContext = context
         }
@@ -1040,9 +1069,60 @@ class GlucoseSyncService : Service() {
             dataLayerSender.sendHapticAlert(transition.hapticType, reading.value,
                 showNotification = settings.watchNotifyOutOfRange,
                 pattern = TrendHaptics.patternFor(settings, transition),
-                measurementTimestamp = reading.timestamp, test = test)
+                measurementTimestamp = reading.timestamp, test = test, repeat = urgent && newAlert)
         }
         glucoseRange = if (fresh) range else GlucoseRange.NORMAL
+        if (!test) scheduleUrgentRepeat(urgent, repeatMillis)
+    }
+
+    /** Repeats the alarm also without a new reading; the wake lock keeps the timer running while the phone lies idle. */
+    private fun scheduleUrgentRepeat(urgent: Boolean, repeatMillis: Long) {
+        urgentRepeatJob?.cancel()
+        urgentRepeatJob = null
+        val last = urgentAlarmAt
+        if (!urgent || last == null) return
+        val wait = (last + repeatMillis - SystemClock.elapsedRealtime()).coerceAtLeast(1_000L)
+        val wakeLock = getSystemService(android.os.PowerManager::class.java)
+            .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "MohgWatch::UrgentLowWakeLock")
+        wakeLock.acquire(wait + 30_000L)
+        urgentRepeatJob = serviceScope.launch {
+            delay(wait)
+            repeatUrgentLow()
+        }.also { it.invokeOnCompletion { runCatching { if (wakeLock.isHeld) wakeLock.release() } } }
+    }
+
+    internal suspend fun repeatUrgentLow() = readingMutex.withLock {
+        val reading = GlucoseSyncState.latestReading.value ?: return@withLock
+        if (GlucoseSyncState.testReading.value != null) return@withLock
+        // The reading is its own predecessor, so only the urgent rule can alarm; freshness is checked again.
+        handleGlucoseAlarms(reading, reading, settingsStore.getSettings(), System.currentTimeMillis())
+    }
+
+    /** Restarts lost repeats when no new reading comes, e.g. after a service restart or a test reading. */
+    internal suspend fun resumeUrgentLow() {
+        if (urgentRepeatJob?.isActive == true) return
+        val reading = GlucoseSyncState.latestReading.value ?: return
+        val settings = settingsStore.getSettings()
+        if (settings.isUrgentLow(reading.value) && reading.isFreshAt(System.currentTimeMillis(), settings.staleAfterMillis)) repeatUrgentLow()
+    }
+
+    /** One ordinary notification, at most every half hour; the real low alarm does not depend on it. */
+    private fun warnBeforeLow(reading: GlucoseReading, settings: UserSettings, now: Long) {
+        val minutes = if (settings.notifyOutOfRange && settings.predictLowEnabled && reading.isFreshAt(now, settings.staleAfterMillis)) {
+            LowPrediction.minutesToLow(GlucoseSyncState.history.value, reading, settings.lowThreshold)
+        } else null
+        if (minutes == null) {
+            Reminders.cancel(this, Reminders.Kind.PREDICTED_LOW)
+            return
+        }
+        val elapsed = SystemClock.elapsedRealtime()
+        if (AlertSnooze.isActive(this, now) || predictionShownAt?.let { elapsed - it < 30 * 60_000L } == true) return
+        predictionShownAt = elapsed
+        Diagnostics.record(this, "LOW_PREDICTED", "minutes=$minutes", activeCycleId)
+        Reminders.show(this, Reminders.Kind.PREDICTED_LOW, "Cukier może być niski za ok. $minutes min",
+            "Teraz ${GlucoseFormatter.formatWithUnit(reading.value, settings.unit)} ${reading.trendArrow.symbol}. " +
+                "Przy tym tempie spadnie poniżej ${GlucoseFormatter.formatWithUnit(settings.lowThreshold, settings.unit)}.",
+            timeoutMillis = LowPrediction.HORIZON_MINUTES * 60_000L)
     }
 
     private suspend fun handleDisconnect(reason: DisconnectReason, source: DataSource) {
@@ -1081,6 +1161,7 @@ class GlucoseSyncService : Service() {
         syncJob?.cancel()
         syncJob = null
         missingDataJob?.cancel()
+        urgentRepeatJob?.cancel()
         SyncScheduler.cancel(this)
         SyncWatchdogWorker.cancel(this)
         alerts.stopSound()

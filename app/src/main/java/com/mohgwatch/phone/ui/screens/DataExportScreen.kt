@@ -66,6 +66,7 @@ import com.mohgwatch.phone.data.report.ReportStats
 import com.mohgwatch.phone.data.report.TargetRange
 import com.mohgwatch.phone.ui.components.CsvExportCard
 import com.mohgwatch.phone.ui.components.DataBackupCard
+import com.mohgwatch.phone.ui.components.DataRestoreCard
 import com.mohgwatch.phone.ui.components.SettingsCard
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -88,6 +89,7 @@ fun DataExportScreen(onBack: () -> Unit) {
         ) {
             Spacer(Modifier.height(0.dp))
             DataBackupCard()
+            DataRestoreCard()
             PdfReportCard()
             CsvExportCard()
             Spacer(Modifier.height(16.dp))

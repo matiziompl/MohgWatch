@@ -4,6 +4,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LatestGlucoseAlertGateTest {
+    @Test fun `a repeated urgent alarm passes with the same measurement but not with an older one`() {
+        val gate = LatestGlucoseAlertGate()
+        assertNotNull(gate.begin("LOW", 999_000L, 998_000L, 1_000_000L, repeat = true))
+        assertNotNull(gate.begin("LOW", 999_500L, 998_000L, 1_000_000L, repeat = true))
+        assertNull(gate.begin("LOW", 999_600L, 997_000L, 1_000_000L, repeat = true))
+        assertNull(gate.begin("LOW", 999_600L, 998_000L, 1_000_000L))
+    }
+
     @Test fun configuredMeasurementLimitPreservesTheSeparateDeliveryDeadline() {
         val now = 5_000_000L
         val measurement = now - 14 * 60_000L

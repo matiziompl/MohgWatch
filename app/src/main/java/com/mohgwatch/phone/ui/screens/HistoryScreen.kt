@@ -13,9 +13,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -24,11 +26,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mohgwatch.core.model.UserSettings
@@ -44,7 +46,9 @@ import com.mohgwatch.phone.data.history.InjectionType
 import com.mohgwatch.phone.data.history.MealType
 import com.mohgwatch.phone.data.history.SourceCode
 import com.mohgwatch.phone.ui.chart.ChartScale
+import com.mohgwatch.phone.ui.components.DaySummaryColumn
 import com.mohgwatch.phone.ui.components.SettingsCard
+import com.mohgwatch.phone.ui.components.rememberDaySummary
 import com.mohgwatch.phone.ui.theme.GlucoseHigh
 import com.mohgwatch.phone.ui.theme.Green500
 import com.mohgwatch.phone.ui.theme.GlucoseLow
@@ -65,8 +69,7 @@ private val historyZone = HistoryCsv.POLAND
 private val dayTime = DateTimeFormatter.ofPattern("dd.MM HH:mm")
 private val hourMinute = DateTimeFormatter.ofPattern("HH:mm")
 private val hourOnly = DateTimeFormatter.ofPattern("HH")
-private const val TARGET_MIN_MG_DL = 80f
-private const val TARGET_MAX_MG_DL = 180f
+private val dayMonth = DateTimeFormatter.ofPattern("dd.MM")
 
 internal fun formatLocal(millis: Long, formatter: DateTimeFormatter): String =
     Instant.ofEpochMilli(millis).atZone(historyZone).format(formatter)
@@ -93,7 +96,7 @@ fun HistoryScreen() {
     val dao = remember { HistoryDatabase.get(context).dao() }
     val settings by remember { SettingsStore(context).settingsFlow }.collectAsState(initial = UserSettings())
 
-    /** Range picked with the chips; until then the default from Settings → Home tab. */
+    /** Range picked from the list; until then the default from Settings → Home tab. */
     var chosenRange by rememberSaveable { mutableStateOf<Int?>(null) }
     /** 6, 12 or 24 hours back from [endMillis], or [DAY_RANGE] for the whole [day]. */
     val range = chosenRange ?: settings.homeChartRange
@@ -138,25 +141,13 @@ fun HistoryScreen() {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.Top) {
             CurrentReading(latest, settings, now, Modifier.weight(1f))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SmallFloatingActionButton(
-                    onClick = {
-                        scope.launch {
-                            val draft = InjectionDraft(type = InjectionType.BOLUS, timestamp = System.currentTimeMillis(),
-                                multiplier = HistoryCsv.decimal(dao.lastMultiplier(), 2))
-                            val (type, meal) = InjectionForm.nextDefault(dao.lastCycleEntry(settings.mealCycleIncludesNight),
-                                settings.mealCycleIncludesNight)
-                            adding = InjectionForm.withMeal(draft.copy(type = type), meal, settings.mealMultipliers())
-                        }
-                    },
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-                ) { Icon(Icons.Filled.Add, "Dodaj wstrzyknięcie") }
-                SmallFloatingActionButton(
-                    onClick = { journalOpen = true },
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                ) { Icon(Icons.Filled.Menu, "Dziennik wstrzyknięć") }
+            if (settings.daySummaryOnHome) {
+                // An earlier day picked in "Doba" shows its own numbers.
+                val summaryDay = if (dayMode) day else today
+                rememberDaySummary(summaryDay, settings).value?.let {
+                    DaySummaryColumn(if (summaryDay == today) "Dziś" else summaryDay.format(dayMonth), it, settings,
+                        Modifier.padding(start = 8.dp))
+                }
             }
         }
 
@@ -184,27 +175,33 @@ fun HistoryScreen() {
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(6, 12, 24).forEach { option ->
-                FilterChip(
-                    selected = range == option,
-                    onClick = {
-                        // Leaving "Doba" keeps looking at the same day.
-                        if (dayMode) endMillis = if (day >= today) null else dayBounds(day).second
-                        chosenRange = option
-                    },
-                    label = { RangeLabel("$option h") },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            FilterChip(
-                selected = dayMode,
-                onClick = {
+            RangeMenu(range, Modifier.weight(1f)) { option ->
+                if (option == DAY_RANGE) {
                     if (!dayMode) dayOverride = Instant.ofEpochMilli(end - 1).atZone(historyZone).toLocalDate().takeIf { it < today }
-                    chosenRange = DAY_RANGE
+                } else if (dayMode) {
+                    // Leaving "Doba" keeps looking at the same day.
+                    endMillis = if (day >= today) null else dayBounds(day).second
+                }
+                chosenRange = option
+            }
+            FilledTonalButton(onClick = { journalOpen = true }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                Icon(Icons.AutoMirrored.Filled.List, "Dziennik wstrzyknięć")
+            }
+            FilledTonalButton(
+                onClick = {
+                    scope.launch {
+                        val draft = InjectionDraft(type = InjectionType.BOLUS, timestamp = System.currentTimeMillis(),
+                            multiplier = HistoryCsv.decimal(dao.lastMultiplier(), 2))
+                        val (type, meal) = InjectionForm.nextDefault(dao.lastCycleEntry(settings.mealCycleIncludesNight),
+                            settings.mealCycleIncludesNight)
+                        adding = InjectionForm.withMeal(draft.copy(type = type), meal, settings.mealMultipliers())
+                    }
                 },
-                label = { RangeLabel("Doba") },
-                modifier = Modifier.weight(1f)
-            )
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer)
+            ) { Icon(Icons.Filled.Add, "Dodaj wstrzyknięcie") }
         }
     }
 
@@ -311,11 +308,33 @@ internal fun mealLabel(meal: MealType): String = when (meal) {
     MealType.SNACK -> "Przekąska"
 }
 
-/** Chart range chip label, centred because the chips share the chart width. */
+internal fun rangeLabel(range: Int): String = if (range == DAY_RANGE) "Doba" else "$range h"
+
+/** Drop-down list with the chart range. */
 @Composable
-private fun RangeLabel(text: String) {
-    Text(text, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 1)
+private fun RangeMenu(range: Int, modifier: Modifier, onSelect: (Int) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier) {
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            contentPadding = PaddingValues(horizontal = 8.dp)) {
+            Text(rangeLabel(range), maxLines = 1)
+            Icon(Icons.Filled.ArrowDropDown, "Zakres wykresu")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            UserSettings.HOME_CHART_RANGES.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(rangeLabel(option)) },
+                    trailingIcon = if (option == range) { { Icon(Icons.Filled.Check, "Wybrany") } } else null,
+                    onClick = { expanded = false; onSelect(option) }
+                )
+            }
+        }
+    }
 }
+
+/** Two horizontal label spans that would touch or cover each other. */
+internal fun labelsCollide(startA: Float, widthA: Float, startB: Float, widthB: Float, gap: Float): Boolean =
+    startA < startB + widthB + gap && startB < startA + widthA + gap
 
 /**
  * Line chart with guide and threshold lines and injection markers; colours come from the app theme.
@@ -359,18 +378,48 @@ private fun GlucoseHistoryChart(
         ) { change, _ -> touch = change.position }
     }) {
         val left = 36.dp.toPx()
-        // Injections get two label rows: the time (when shown) above the dose.
-        val top = if (injections.isEmpty()) 16.dp.toPx() else 34.dp.toPx()
-        val bottom = 18.dp.toPx()
         val width = size.width - left
-        val height = size.height - top - bottom
         val thin = 1.dp.toPx()
         fun px(timestamp: Long) = left + scale.x(timestamp, width)
+        fun labelStart(timestamp: Long, labelWidth: Float) =
+            (px(timestamp) - labelWidth / 2f).coerceIn(left, maxOf(left, size.width - labelWidth))
+
+        val (basals, boluses) = injections.partition { it.type == InjectionType.NIGHT }
+        val bolusStyle = labelStyle.copy(color = colors.tertiary)
+        val bolusLabels = boluses.map { bolus ->
+            Triple(bolus, measurer.measure("${HistoryCsv.decimal(bolus.insulinUnits, 2)} $unitLabel", bolusStyle),
+                measurer.measure(formatLocal(bolus.timestamp, hourMinute), bolusStyle))
+        }
+        // A basal dose is a filled badge "B 12 j", with its time inside, so it never looks like a bolus.
+        val badgePad = 5.dp.toPx()
+        val basalLabels = basals.map { basal ->
+            val dose = "B ${HistoryCsv.decimal(basal.insulinUnits, 2)} $unitLabel"
+            val badge = measurer.measure(if (showTimes) "$dose · ${formatLocal(basal.timestamp, hourMinute)}" else dose,
+                labelStyle.copy(color = colors.onSecondary, fontWeight = FontWeight.Bold))
+            val badgeWidth = badge.size.width + 2 * badgePad
+            val start = labelStart(basal.timestamp, badgeWidth)
+            val raised = bolusLabels.any { (bolus, doseText, time) ->
+                val labelWidth = maxOf(doseText.size.width, if (showTimes) time.size.width else 0).toFloat()
+                labelsCollide(start, badgeWidth, labelStart(bolus.timestamp, labelWidth), labelWidth, 2.dp.toPx())
+            }
+            Triple(basal, badge, raised)
+        }
+
+        // Rows above the chart: bolus time, dose, and one more for basal badges. It is reserved whenever there is
+        // a basal and a bolus, so holding the chart (which shows the times) does not move it.
+        val rowHeight = measurer.measure("0", labelStyle).size.height.toFloat()
+        val top = when {
+            injections.isEmpty() -> 16.dp.toPx()
+            basals.isEmpty() || boluses.isEmpty() -> maxOf(34.dp.toPx(), 2 * rowHeight + 2.dp.toPx())
+            else -> maxOf(52.dp.toPx(), 3 * rowHeight + 5.dp.toPx())
+        }
+        val bottom = 18.dp.toPx()
+        val height = size.height - top - bottom
         fun py(value: Float) = top + scale.y(value, height)
 
-        // Light green glow over the 80–180 mg/dL target range.
-        val glowTop = py(TARGET_MAX_MG_DL)
-        drawRect(Green500.copy(alpha = 0.12f), Offset(left, glowTop), Size(width, py(TARGET_MIN_MG_DL) - glowTop))
+        // Light green glow over the target range from Settings → Home tab.
+        val glowTop = py(settings.chartTargetHighMgDl.toFloat())
+        drawRect(Green500.copy(alpha = 0.12f), Offset(left, glowTop), Size(width, py(settings.chartTargetLowMgDl.toFloat()) - glowTop))
 
         val thresholds = listOf(settings.highThreshold to GlucoseHigh, settings.lowThreshold to GlucoseLow)
         grid.forEach { value ->
@@ -398,18 +447,30 @@ private fun GlucoseHistoryChart(
             drawText(text, topLeft = Offset(0f, y - text.size.height / 2f))
         }
 
-        injections.forEach { injection ->
-            val x = px(injection.timestamp)
-            val color = if (injection.type == InjectionType.BOLUS) colors.tertiary else colors.secondary
-            if (showLines) drawLine(color.copy(alpha = 0.7f), Offset(x, top), Offset(x, top + height), thin)
-            val dose = measurer.measure("${HistoryCsv.decimal(injection.insulinUnits, 2)} $unitLabel", labelStyle.copy(color = color))
-            val doseTop = top - dose.size.height - 1.dp.toPx()
-            drawText(dose, topLeft = Offset((x - dose.size.width / 2f).coerceIn(left, size.width - dose.size.width), doseTop))
+        val doseTop = top - rowHeight - 1.dp.toPx()
+        bolusLabels.forEach { (bolus, dose, time) ->
+            val x = px(bolus.timestamp)
+            if (showLines) drawLine(colors.tertiary.copy(alpha = 0.7f), Offset(x, top), Offset(x, top + height), thin)
+            drawText(dose, topLeft = Offset(labelStart(bolus.timestamp, dose.size.width.toFloat()), doseTop))
             if (showTimes) {
-                val time = measurer.measure(formatLocal(injection.timestamp, hourMinute), labelStyle.copy(color = color))
-                drawText(time, topLeft = Offset((x - time.size.width / 2f).coerceIn(left, size.width - time.size.width),
-                    (doseTop - time.size.height).coerceAtLeast(0f)))
+                drawText(time, topLeft = Offset(labelStart(bolus.timestamp, time.size.width.toFloat()), (doseTop - rowHeight).coerceAtLeast(0f)))
             }
+        }
+        basalLabels.forEach { (basal, badge, raised) ->
+            val x = px(basal.timestamp)
+            // Next to a bolus the badge sits just above its labels.
+            val badgeTop = when {
+                !raised -> doseTop
+                showTimes -> doseTop - 2 * rowHeight - 2.dp.toPx()
+                else -> doseTop - rowHeight - 2.dp.toPx()
+            }.coerceAtLeast(0f)
+            if (showLines) drawLine(colors.secondary.copy(alpha = 0.7f), Offset(x, top), Offset(x, top + height), thin,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())))
+            val badgeWidth = badge.size.width + 2 * badgePad
+            val start = labelStart(basal.timestamp, badgeWidth)
+            drawRoundRect(colors.secondary, Offset(start, badgeTop), Size(badgeWidth, badge.size.height.toFloat()),
+                CornerRadius(badge.size.height / 2f))
+            drawText(badge, topLeft = Offset(start + badgePad, badgeTop))
         }
 
         if (readings.isEmpty()) {

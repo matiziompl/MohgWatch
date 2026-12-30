@@ -170,6 +170,21 @@ data class UserSettings(
     val xdripSensorLifetimeHours: Int = 240,
     /** xDrip+ only: manually entered end of the current sensor; 0 = start plus lifetime. */
     val xdripSensorEndMillis: Long = 0L,
+    /** A second, repeated alarm far below the low threshold; it also breaks the snooze. */
+    val urgentLowEnabled: Boolean = true,
+    val urgentLowMgDl: Int = 54,
+    val urgentLowRepeatMinutes: Int = 5,
+    /** One extra notification when the current trend reaches the low threshold within 20 minutes. */
+    val predictLowEnabled: Boolean = true,
+    val basalReminderEnabled: Boolean = true,
+    val basalReminderTime: String = "23:00",
+    /** xDrip+ only: a day and two hours before the sensor ends. */
+    val sensorEndReminderEnabled: Boolean = true,
+    /** Green area of the Home chart and the bounds of the day summary; independent of the alarm thresholds. */
+    val chartTargetLowMgDl: Int = 70,
+    val chartTargetHighMgDl: Int = 180,
+    val daySummaryOnHome: Boolean = true,
+    val daySummaryOnStatus: Boolean = true,
     /** Profile: shown only in the PDF report header; never sent to the watch or written to a settings export. */
     @Json(ignore = true) val patientName: String = "",
     /** Profile: ISO date (yyyy-MM-dd) or empty. */
@@ -181,6 +196,10 @@ data class UserSettings(
     /** xDrip+ pushes readings; its cycle only checks freshness and history, so it has a fixed cadence. */
     val activePollIntervalMinutes: Int
         get() = if (dataSource == DataSource.XDRIP) XDRIP_CHECK_MINUTES else pollIntervalMinutes.coerceIn(1, 5)
+
+    /** Never above the low threshold, so an urgent value is always a low one too. */
+    fun isUrgentLow(valueMgDl: Float): Boolean =
+        notifyOutOfRange && urgentLowEnabled && valueMgDl < minOf(urgentLowMgDl.toFloat(), lowThreshold)
 
     /** JSON for the watch; without the patient fields. */
     fun toJson(): String = settingsJsonAdapter.toJson(this)
@@ -198,6 +217,11 @@ data class UserSettings(
         /** 0 is "Doba": one calendar day 00:00–24:00. */
         val HOME_CHART_RANGES = listOf(6, 12, 24, 0)
         const val PATIENT_NAME_MAX_LENGTH = 80
+        val URGENT_LOW_RANGE = 40..80
+        val URGENT_LOW_REPEAT_RANGE = 1..30
+        /** The two ranges do not meet, so the lower bound can never pass the upper one. */
+        val CHART_TARGET_LOW_RANGE = 50..120
+        val CHART_TARGET_HIGH_RANGE = 130..300
     }
 
 

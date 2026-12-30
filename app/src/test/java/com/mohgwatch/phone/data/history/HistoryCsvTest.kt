@@ -15,14 +15,14 @@ class HistoryCsvTest {
 
     @Test fun `glucose csv has BOM, semicolons, CRLF and decimal comma`() {
         val csv = glucose(GlucoseRecord(winter, 0, 154f, TrendArrow.STABLE.apiValue))
-        assertTrue(csv.startsWith("﻿Data i godzina;Strefa;Czas UTC;Glukoza [mg/dL];Glukoza [mmol/L];Trend;Źródło\r\n"))
-        assertEquals("2026-01-15 14:05;UTC+01:00;2026-01-15 13:05;154;8,5;Stabilny;LibreLinkUp", csv.split("\r\n")[1])
+        assertTrue(csv.startsWith("﻿Data i godzina;Strefa;Czas UTC;Glukoza [mg/dL];Glukoza [mmol/L];Trend;Źródło;Znacznik czasu [ms]\r\n"))
+        assertEquals("2026-01-15 14:05;UTC+01:00;2026-01-15 13:05;154;8,5;Stabilny;LibreLinkUp;$winter", csv.split("\r\n")[1])
         assertTrue(csv.endsWith("\r\n"))
     }
 
     @Test fun `polish time follows daylight saving and keeps UTC`() {
         val line = glucose(GlucoseRecord(summer, 1, 99.5f, TrendArrow.RISING.apiValue)).split("\r\n")[1]
-        assertEquals("2026-07-15 15:05;UTC+02:00;2026-07-15 13:05;99,5;5,5;Wzrost;xDrip+", line)
+        assertEquals("2026-07-15 15:05;UTC+02:00;2026-07-15 13:05;99,5;5,5;Wzrost;xDrip+;$summer", line)
     }
 
     @Test fun `injection csv lists every column and leaves missing values empty`() {
@@ -31,15 +31,15 @@ class HistoryCsvTest {
                 insulinUnits = 6.5, multiplier = 1.2, note = "po spacerze"),
             Injection(timestamp = summer, type = InjectionType.NIGHT, insulinUnits = 3.0))
         val lines = csv.removePrefix("﻿").split("\r\n")
-        assertEquals("Data i godzina;Strefa;Czas UTC;Typ;Posiłek;Węglowodany [g];Insulina [j];Mnożnik;Notatka", lines[0])
-        assertEquals("2026-01-15 14:05;UTC+01:00;2026-01-15 13:05;Bolus;Obiad;55;6,5;1,2;po spacerze", lines[1])
-        assertEquals("2026-07-15 15:05;UTC+02:00;2026-07-15 13:05;Bazowa;;;3;;", lines[2])
+        assertEquals("Data i godzina;Strefa;Czas UTC;Typ;Posiłek;Węglowodany [g];Insulina [j];Mnożnik;Notatka;Znacznik czasu [ms]", lines[0])
+        assertEquals("2026-01-15 14:05;UTC+01:00;2026-01-15 13:05;Bolus;Obiad;55;6,5;1,2;po spacerze;$winter", lines[1])
+        assertEquals("2026-07-15 15:05;UTC+02:00;2026-07-15 13:05;Bazowa;;;3;;;$summer", lines[2])
     }
 
     @Test fun `notes with separators, quotes and line breaks are quoted`() {
         val csv = injections(Injection(timestamp = winter, type = InjectionType.NIGHT, insulinUnits = 3.0,
             note = "korekta +1j; \"pen\"\nnowy"))
-        assertTrue(csv.contains(";\"korekta +1j; \"\"pen\"\"\nnowy\"\r\n"))
+        assertTrue(csv.contains(";\"korekta +1j; \"\"pen\"\"\nnowy\";$winter\r\n"))
     }
 
     @Test fun `notes that look like formulas are neutralised`() {

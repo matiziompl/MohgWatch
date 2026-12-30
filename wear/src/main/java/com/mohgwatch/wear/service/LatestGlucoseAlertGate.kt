@@ -18,14 +18,17 @@ internal class LatestGlucoseAlertGate {
     }
 
     fun begin(type: String, eventTimestamp: Long? = null, measurementTimestamp: Long? = null, nowMillis: Long? = null,
-              measurementTimeoutMillis: Long = GlucoseReading.STALE_AFTER_MILLIS): Long? = synchronized(this) {
+              measurementTimeoutMillis: Long = GlucoseReading.STALE_AFTER_MILLIS, repeat: Boolean = false): Long? = synchronized(this) {
         if (type != "LOW" && type != "HIGH" && type != "STABLE") return@synchronized null
         if (eventTimestamp != null) {
             if (eventTimestamp <= lastEventTimestamp) return@synchronized null
             if (nowMillis != null && !GlucoseReading.isFresh(eventTimestamp, nowMillis)) return@synchronized null
         }
         if (measurementTimestamp != null) {
-            if (measurementTimestamp <= lastMeasurementTimestamp) return@synchronized null
+            // A repeated urgent alarm may carry the same measurement, never an older one.
+            if (measurementTimestamp < lastMeasurementTimestamp || (measurementTimestamp == lastMeasurementTimestamp && !repeat)) {
+                return@synchronized null
+            }
             if (nowMillis != null && !GlucoseReading.isFresh(measurementTimestamp, nowMillis, measurementTimeoutMillis)) return@synchronized null
         }
         if (eventTimestamp != null) lastEventTimestamp = eventTimestamp
