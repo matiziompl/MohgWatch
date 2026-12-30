@@ -66,7 +66,7 @@ fun InjectionDialog(
     mealMultipliers: Map<MealType, String>,
     multiplierWheel: Boolean,
     insulinWheel: Boolean,
-    /** Settings → Doses "Bazowa" (units), where the insulin wheel starts for a basal injection. */
+    /** Settings → Doses "Bazowa" (units), offered as the hint for a basal injection. */
     nightDose: String,
     onDismiss: () -> Unit,
     onSave: (Injection) -> Unit
@@ -76,6 +76,7 @@ fun InjectionDialog(
     var picker by remember { mutableStateOf<Picker?>(null) }
     val hint = InjectionForm.suggestion(draft, step)
     val hintTooLarge = InjectionForm.suggestionTooLarge(draft, step)
+    val basalHint = InjectionForm.basalHint(draft, DoseInputFormatter.editingText(nightDose))
 
     fun update(field: InjectionField, change: (InjectionDraft) -> InjectionDraft) {
         draft = change(draft)
@@ -114,9 +115,16 @@ fun InjectionDialog(
                         InjectionField.CARBS -> NumberField(draft.carbs, tr("Węglowodany", "Carbohydrates"), "g", errors[field], field) {
                             text -> update(field) { it.copy(carbs = text) }
                         }
-                        InjectionField.INSULIN -> InsulinField(draft.insulin, hint, hintTooLarge, step, errors[field],
+                        InjectionField.INSULIN -> InsulinField(draft.insulin, hint?.units ?: basalHint,
+                            when {
+                                hint != null -> hintExplanation(hint, step, tr("j", "u"))
+                                basalHint != null && draft.insulin.isBlank() ->
+                                    tr("Dawka bazowa z Ustawień → Dawki.", "Basal dose from Settings → Doses.")
+                                else -> null
+                            },
+                            hintTooLarge, errors[field],
                             onOpenWheel = if (insulinWheel) { { picker = Picker.INSULIN } } else null,
-                            onAccept = { suggestion -> update(field) { InjectionForm.accept(it, suggestion) } },
+                            onAccept = { units -> update(field) { InjectionForm.accept(it, units) } },
                             onChange = { text -> update(field) { it.copy(insulin = text) } })
                         InjectionField.MULTIPLIER -> if (multiplierWheel) {
                             TapField(draft.multiplier, tr("Aktualny mnożnik", "Current multiplier"),
@@ -184,7 +192,7 @@ fun InjectionDialog(
             val penStep = step.toString().toDouble()
             val values = remember(penStep) { InjectionForm.stepValues(penStep, InjectionForm.INSULIN_RANGE.endInclusive) }
             val start = InjectionForm.parseDecimal(draft.insulin) ?: hint?.units
-                ?: InjectionForm.parseDecimal(DoseInputFormatter.editingText(nightDose)).takeIf { draft.type == InjectionType.NIGHT } ?: 1.0
+                ?: basalHint ?: 1.0
             WheelDialog(tr("Insulina", "Insulin"),
                 listOf(WheelSpec(values, InjectionForm.wheelIndex(penStep, InjectionForm.INSULIN_RANGE.endInclusive, start), tr("j", "u"))),
                 onDismiss = { picker = null }) { picked ->
@@ -298,13 +306,14 @@ private fun NumberField(
 @Composable
 private fun InsulinField(
     value: String,
-    hint: BolusSuggestion?,
+    /** Units offered by the hint, and where they come from. */
+    hint: Double?,
+    explanation: String?,
     hintTooLarge: Boolean,
-    step: Float,
     error: FieldError?,
     /** Non-null: the field is read-only and a tap opens the insulin wheel. */
     onOpenWheel: (() -> Unit)?,
-    onAccept: (BolusSuggestion) -> Unit,
+    onAccept: (Double) -> Unit,
     onChange: (String) -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -316,7 +325,7 @@ private fun InsulinField(
     // The hint is offered only while the field is empty.
     val offered = hint?.takeIf { value.isBlank() }
     val showHint = offered != null
-    val hintValue = hint?.let { HistoryCsv.decimal(it.units, 2) }
+    val hintValue = hint?.let { HistoryCsv.decimal(it, 2) }
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = value,
@@ -327,7 +336,7 @@ private fun InsulinField(
             isError = error != null,
             supportingText = when {
                 error != null -> { { Text(errorText(InjectionField.INSULIN, error)) } }
-                hint != null -> { { Text(hintExplanation(hint, step, unit)) } }
+                explanation != null -> { { Text(explanation) } }
                 hintTooLarge -> { {
                     Text(tr("Brak podpowiedzi: wynik przekracza 100 j. Sprawdź węglowodany i mnożnik.",
                         "No hint: the result exceeds 100 u. Check the carbohydrates and the multiplier."),

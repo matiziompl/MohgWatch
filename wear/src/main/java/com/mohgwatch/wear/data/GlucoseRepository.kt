@@ -22,9 +22,9 @@ class GlucoseRepository(context: Context) {
         private const val TWELVE_HOURS_MS = 12 * 60 * 60 * 1000L
     }
 
-    /** Obserwuj najnowszy odczyt (Flow) */
-    fun observeLatest(): Flow<GlucoseReading?> =
-        dao.observeLatest().map { it?.toGlucoseReading() }
+    /** Obserwuj dwa najnowsze odczyty, najnowszy pierwszy (Flow) */
+    fun observeLatestTwo(): Flow<List<GlucoseReading>> =
+        dao.observeLatestTwo().map { rows -> rows.map { it.toGlucoseReading() } }
 
     /** Pobierz najnowszy odczyt (one-shot) */
     suspend fun getLatest(): GlucoseReading? =

@@ -60,7 +60,7 @@ internal object SettingsExport {
                 "Invalid chart grid"
             }
             require(homeChartRange in UserSettings.HOME_CHART_RANGES) { "Invalid home chart range" }
-            require(xdripSensorStartMillis >= 0L && xdripSensorLifetimeHours in 1..SensorLife.MAX_LIFETIME_HOURS) { "Invalid sensor life" }
+            require(xdripSensorStartMillis >= 0L && xdripSensorEndMillis >= 0L && xdripSensorLifetimeHours in 1..SensorLife.MAX_LIFETIME_HOURS) { "Invalid sensor life" }
             require(NIGHT_TIME.matches(nightStartTime) && NIGHT_TIME.matches(nightEndTime))
         }
         return settings

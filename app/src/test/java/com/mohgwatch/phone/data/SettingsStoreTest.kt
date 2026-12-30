@@ -35,4 +35,9 @@ class SettingsStoreTest {
         assertEquals("22:00", settings.nightStartTime)
         assertEquals("06:30", settings.nightEndTime)
     }
+
+    @Test fun `the manual sensor end is stored`() = runBlocking {
+        store.update { UserSettings(xdripSensorEndMillis = 1_796_000_000_123L) }
+        assertEquals(1_796_000_000_123L, store.getSettings().xdripSensorEndMillis)
+    }
 }

@@ -14,12 +14,16 @@ and adds its own alarms, watch tile, widgets and an injection log.
 - **Injection log**: bolus and basal injections with a carb-based bolus hint, scroll wheels for the
   multiplier and insulin units, and an automatic meal cycle.
 - **Local history**: readings and injections stay on the phone; CSV export is available on demand.
+- **Automatic export** (Settings → Data export): pick a file once, for example on Google Drive, and the app overwrites it
+  daily or weekly with a ZIP of glucose, injections and settings. A silent reminder appears when there was no export for
+  7, 14 or 30 days.
 - **PDF report** (Settings → Data export): a LibreView-style report for any range of full days with selectable topics:
   AGP, monthly summary, daily log, snapshot, mealtime patterns, weekly summary, settings and device, daily trends.
   The time-in-range bounds default to 70–180 mg/dL and can be changed before generating;
   the consensus goals are printed only for that default range.
   The patient's name and birth date for its header are set in Profile.
-- **xDrip+ sensor timer**: enter the sensor start date to see how much sensor life is left.
+- **xDrip+ sensor timer**: enter the sensor start date to see how much sensor life is left;
+  the end can also be entered by hand.
 
 ## Build
 
@@ -32,8 +36,8 @@ Kotlin and Jetpack Compose; modules `app` (phone, minSdk 26), `wear` (Wear OS, m
 ## Privacy
 
 Login data is encrypted with the Android Keystore. Glucose and injection data are only shared with the
-chosen data source and the paired watch.
+chosen data source and the paired watch, and written to the automatic export file if you set one up.
 
 MohgWatch is a personal project, not a medical device. Do not make treatment decisions based on it alone.
 
-Wersja aplikacji: v3.5
+Wersja aplikacji: v3.6

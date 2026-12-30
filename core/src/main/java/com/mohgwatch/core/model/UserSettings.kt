@@ -164,6 +164,8 @@ data class UserSettings(
     val xdripSensorStartMillis: Long = 0L,
     /** xDrip+ only: sensor lifetime, 10 days (Dexcom G7) by default. */
     val xdripSensorLifetimeHours: Int = 240,
+    /** xDrip+ only: manually entered end of the current sensor; 0 = start plus lifetime. */
+    val xdripSensorEndMillis: Long = 0L,
     /** Profile: shown only in the PDF report header; never sent to the watch or written to a settings export. */
     @Json(ignore = true) val patientName: String = "",
     /** Profile: ISO date (yyyy-MM-dd) or empty. */

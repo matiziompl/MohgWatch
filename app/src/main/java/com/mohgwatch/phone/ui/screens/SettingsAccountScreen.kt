@@ -151,13 +151,13 @@ fun SettingsAccountScreen(onBack: () -> Unit, onNavigateToLogin: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                // The name field is at the bottom; without this the keyboard would cover it.
+                .imePadding()
                 .padding(24.dp)
                 .verticalScroll(rememberScrollState())
         ) {
             val current = settings
             if (current != null) {
-                PatientProfileCard(current) { change -> scope.launch { settingsStore.update(change) } }
-                Spacer(modifier = Modifier.height(16.dp))
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     shape = RoundedCornerShape(16.dp),
@@ -343,6 +343,10 @@ fun SettingsAccountScreen(onBack: () -> Unit, onNavigateToLogin: () -> Unit) {
             }
             Spacer(modifier = Modifier.height(16.dp))
             com.mohgwatch.phone.ui.components.HistoryRetentionCard(settings)
+            settings?.let { current ->
+                Spacer(modifier = Modifier.height(16.dp))
+                PatientProfileCard(current) { change -> scope.launch { settingsStore.update(change) } }
+            }
         }
     }
 }

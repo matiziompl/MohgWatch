@@ -65,6 +65,7 @@ import com.mohgwatch.phone.data.report.ReportSection
 import com.mohgwatch.phone.data.report.ReportStats
 import com.mohgwatch.phone.data.report.TargetRange
 import com.mohgwatch.phone.ui.components.CsvExportCard
+import com.mohgwatch.phone.ui.components.DataBackupCard
 import com.mohgwatch.phone.ui.components.SettingsCard
 import com.mohgwatch.phone.util.tr
 import java.time.LocalDate
@@ -87,6 +88,7 @@ fun DataExportScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Spacer(Modifier.height(0.dp))
+            DataBackupCard()
             PdfReportCard()
             CsvExportCard()
             Spacer(Modifier.height(16.dp))

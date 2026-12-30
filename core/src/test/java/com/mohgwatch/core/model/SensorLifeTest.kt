@@ -39,4 +39,25 @@ class SensorLifeTest {
         assertEquals("1 dzień, 12 godzin", SensorLife.durationLabel(36, polish = true))
         assertEquals("10 days, 12 hours", SensorLife.durationLabel(252, polish = false))
     }
+
+    @Test fun `a manual end replaces start plus lifetime`() {
+        assertEquals(5 * hour, SensorLife.remainingMillis(1_000L, 240, nowMillis = 1_000L + hour, manualEndMillis = 1_000L + 6 * hour))
+        assertEquals(-hour, SensorLife.remainingMillis(1_000L, 240, nowMillis = 1_000L + 7 * hour, manualEndMillis = 1_000L + 6 * hour))
+        assertEquals(hour, SensorLife.remainingMillis(0L, 240, nowMillis = hour, manualEndMillis = 2 * hour))
+    }
+
+    @Test fun `a new start forgets the end of the previous sensor`() {
+        val ended = UserSettings(xdripSensorStartMillis = hour, xdripSensorEndMillis = 5 * hour)
+        val started = ended.withSensorStart(10 * hour)
+        assertEquals(10 * hour, started.xdripSensorStartMillis)
+        assertEquals(0L, started.xdripSensorEndMillis)
+    }
+
+    @Test fun `the end must be after the start`() {
+        val settings = UserSettings(xdripSensorStartMillis = 5 * hour)
+        assertNull(settings.withSensorEnd(5 * hour))
+        assertEquals(6 * hour, settings.withSensorEnd(6 * hour)!!.xdripSensorEndMillis)
+        assertEquals(6 * hour, UserSettings().withSensorEnd(6 * hour)!!.xdripSensorEndMillis)
+        assertEquals(0L, settings.copy(xdripSensorEndMillis = 6 * hour).withSensorEnd(0L)!!.xdripSensorEndMillis)
+    }
 }

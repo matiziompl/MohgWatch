@@ -15,6 +15,7 @@ class MohgWatchApp : Application() {
     override fun onCreate() {
         super.onCreate()
         com.mohgwatch.phone.service.SyncWatchdogWorker.schedule(this)
+        com.mohgwatch.phone.data.backup.DataBackupWorker.schedule(this)
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             removeCompanionExperiment()
             NightTestManager.get(this@MohgWatchApp)

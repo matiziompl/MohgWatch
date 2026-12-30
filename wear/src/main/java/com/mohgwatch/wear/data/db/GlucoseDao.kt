@@ -8,8 +8,8 @@ interface GlucoseDao {
     @Query("SELECT * FROM readings ORDER BY timestamp DESC LIMIT 1")
     suspend fun getLatest(): GlucoseReadingEntity?
 
-    @Query("SELECT * FROM readings ORDER BY timestamp DESC LIMIT 1")
-    fun observeLatest(): Flow<GlucoseReadingEntity?>
+    @Query("SELECT * FROM readings ORDER BY timestamp DESC LIMIT 2")
+    fun observeLatestTwo(): Flow<List<GlucoseReadingEntity>>
 
     @Query("SELECT * FROM readings WHERE timestamp > :since ORDER BY timestamp ASC")
     suspend fun getReadingsSince(since: Long): List<GlucoseReadingEntity>

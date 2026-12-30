@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.mohgwatch.core.model.GlucoseReading
+import com.mohgwatch.core.util.GlucoseDelta
 import com.mohgwatch.core.util.GlucoseFormatter
 import com.mohgwatch.wear.BuildConfig
 import com.mohgwatch.wear.data.GlucoseRepository
@@ -60,7 +61,8 @@ fun WearAppScreen(repository: GlucoseRepository) {
     val settings by settingsStore.settingsFlow.collectAsStateWithLifecycle(initialValue = com.mohgwatch.core.model.UserSettings())
     
     com.mohgwatch.wear.ui.theme.WearMohgWatchTheme {
-        val readingState by remember(repository) { repository.observeLatest() }.collectAsStateWithLifecycle(initialValue = null)
+        val latestTwo by remember(repository) { repository.observeLatestTwo() }.collectAsStateWithLifecycle(initialValue = emptyList())
+        val readingState = latestTwo.firstOrNull()
         val lifecycleOwner = LocalLifecycleOwner.current
         fun notificationsEnabled(): Boolean {
             val manager = androidx.core.app.NotificationManagerCompat.from(context)
@@ -153,6 +155,15 @@ fun WearAppScreen(repository: GlucoseRepository) {
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
+                }
+
+                if (isFresh) GlucoseDelta.format(reading, latestTwo.getOrNull(1), settings.unit)?.let { delta ->
+                    Text(
+                        text = delta,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
 
                 Text(

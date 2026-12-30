@@ -85,6 +85,10 @@ object InjectionForm {
     fun suggestion(draft: InjectionDraft, step: Float): BolusSuggestion? =
         calculate(draft, step)?.takeIf { it.units in INSULIN_RANGE }
 
+    /** The basal dose set in Settings → Doses, or null when it is not set or could not be saved. */
+    fun basalHint(draft: InjectionDraft, nightDose: String): Double? =
+        if (draft.type != InjectionType.NIGHT) null else parseDecimal(nightDose)?.takeIf { it in INSULIN_RANGE }
+
     /** True when the calculated dose is above [INSULIN_RANGE]; it is never clamped to the maximum. */
     fun suggestionTooLarge(draft: InjectionDraft, step: Float): Boolean =
         calculate(draft, step)?.let { it.units > INSULIN_RANGE.endInclusive } == true
@@ -136,6 +140,6 @@ object InjectionForm {
     }
 
     /** The only way a hint becomes a value: an explicit "Use" by the user. */
-    fun accept(draft: InjectionDraft, suggestion: BolusSuggestion): InjectionDraft =
-        draft.copy(insulin = HistoryCsv.decimal(suggestion.units, 2))
+    fun accept(draft: InjectionDraft, units: Double): InjectionDraft =
+        draft.copy(insulin = HistoryCsv.decimal(units, 2))
 }

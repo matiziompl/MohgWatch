@@ -47,8 +47,8 @@ fun HistoryRetentionCard(settings: UserSettings?) {
     SettingsCard(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(tr("Historia i wstrzyknięcia", "History and injections"), style = MaterialTheme.typography.titleMedium)
         Text(
-            tr("Odczyty glukozy i dziennik wstrzyknięć są zapisywane tylko na telefonie i w jego kopii zapasowej Google. Nie trafiają do eksportu ustawień.",
-                "Glucose readings and the injection log are stored only on this phone and in its Google backup. They are not part of the settings export."),
+            tr("Odczyty glukozy i dziennik wstrzyknięć są zapisywane na telefonie, w jego kopii zapasowej Google i w pliku automatycznego eksportu, jeśli go włączysz (Ustawienia → Eksport danych). Nie trafiają do eksportu ustawień.",
+                "Glucose readings and the injection log are stored on this phone, in its Google backup and in the automatic export file if you turn it on (Settings → Data export). They are not part of the settings export."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

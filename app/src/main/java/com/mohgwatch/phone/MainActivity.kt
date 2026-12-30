@@ -3,6 +3,7 @@ package com.mohgwatch.phone
 import android.os.Bundle
 import android.os.Build
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -36,6 +37,7 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private var openExport by mutableStateOf(false)
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -53,15 +55,27 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        // After a rotation the intent is the same one, already handled.
+        if (savedInstanceState == null) openExport = intent.getBooleanExtra(EXTRA_OPEN_EXPORT, false)
         enableEdgeToEdge()
         setContent {
-            MohgWatchAppContent()
+            MohgWatchAppContent(openExport, onExportOpened = { openExport = false })
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_OPEN_EXPORT, false)) openExport = true
+    }
+
+    companion object {
+        /** Set by the export reminder: opens Settings → Data export. */
+        const val EXTRA_OPEN_EXPORT = "open_export"
     }
 }
 
 @Composable
-fun MohgWatchAppContent() {
+fun MohgWatchAppContent(openExport: Boolean = false, onExportOpened: () -> Unit = {}) {
     val context = LocalContext.current
     val settingsStore = remember { SettingsStore(context) }
     val loadedSettings by settingsStore.settingsFlow.collectAsState(initial = null)
@@ -80,14 +94,14 @@ fun MohgWatchAppContent() {
 
             Box(modifier = Modifier.fillMaxSize().then(backgroundModifier)) {
                 // The start screen depends on a setting, so navigation waits for the real values.
-                loadedSettings?.let { MohgWatchNavigation(historyTabEnabled = it.historyTabEnabled) }
+                loadedSettings?.let { MohgWatchNavigation(it.historyTabEnabled, openExport, onExportOpened) }
             }
         }
     }
 }
 
 @Composable
-fun MohgWatchNavigation(historyTabEnabled: Boolean = true) {
+fun MohgWatchNavigation(historyTabEnabled: Boolean = true, openExport: Boolean = false, onExportOpened: () -> Unit = {}) {
     val navController = rememberNavController()
     // Fixed for this launch; toggling the Home tab takes effect on the next start.
     val startRoute = remember { if (historyTabEnabled) Screen.History.route else Screen.Status.route }
@@ -184,6 +198,13 @@ fun MohgWatchNavigation(historyTabEnabled: Boolean = true) {
                         onOpenDiagnostics = { onNavigate(Screen.Logs) },
                         onOpenOngoingNotification = { onNavigate(Screen.SettingsOngoingNotification) })
                 }
+            }
+        }
+        // Here, after NavHost, the navigation graph is already set.
+        LaunchedEffect(openExport) {
+            if (openExport) {
+                onNavigate(Screen.SettingsExport)
+                onExportOpened()
             }
         }
     }

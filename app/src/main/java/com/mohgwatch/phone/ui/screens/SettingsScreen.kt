@@ -46,7 +46,7 @@ fun SettingsScreen(onNavigate: (Screen) -> Unit) {
             MenuDestination(Screen.SettingsOngoingNotification, tr("Stałe powiadomienie", "Ongoing notification"), tr("Odczyt w tytule, delta, zegarek i wykres", "Reading as title, delta, watch and chart"), Icons.Filled.NotificationsActive))),
         MenuGroup(tr("Konto", "Account"), listOf(
             MenuDestination(Screen.SettingsAccount, tr("Profil", "Profile"), tr("Dane pacjenta, źródło danych, konto, eksport i import ustawień", "Patient details, data source, account, settings export and import"), Icons.Filled.Person),
-            MenuDestination(Screen.SettingsExport, tr("Eksport danych", "Data export"), tr("Raport PDF, glukoza i wstrzyknięcia do CSV", "PDF report, glucose and injections as CSV"), Icons.Filled.Description))),
+            MenuDestination(Screen.SettingsExport, tr("Eksport danych", "Data export"), tr("Automatyczny eksport, raport PDF i pliki CSV", "Automatic export, PDF report and CSV files"), Icons.Filled.Description))),
         MenuGroup(tr("Diagnostyka", "Diagnostics"), listOf(
             MenuDestination(Screen.Diagnostics, tr("Diagnostyka i testy", "Diagnostics and tests"), tr("Pomiar nocny, logi, testy i symulacje", "Night measurement, logs, tests and simulations"), Icons.Filled.Science)))
     ), onNavigate, footer = "${tr("Wersja", "Version")} v${BuildConfig.VERSION_NAME}", sourceCodeUrl = SOURCE_CODE_URL)

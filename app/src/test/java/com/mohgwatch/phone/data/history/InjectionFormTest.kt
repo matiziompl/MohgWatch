@@ -87,7 +87,7 @@ class InjectionFormTest {
 
     @Test fun `accepting the hint fills the insulin field`() {
         val draft = bolus(carbs = "55", multiplier = "1,2")
-        val accepted = InjectionForm.accept(draft, InjectionForm.suggestion(draft, 0.5f)!!)
+        val accepted = InjectionForm.accept(draft, InjectionForm.suggestion(draft, 0.5f)!!.units)
         assertEquals("6,5", accepted.insulin)
         assertEquals(6.5, InjectionForm.validate(accepted, now).injection!!.insulinUnits, 0.0)
     }
@@ -129,5 +129,18 @@ class InjectionFormTest {
         val stored = Injection(id = 7, timestamp = now, type = InjectionType.BOLUS, carbsGrams = 20.25, insulinUnits = 2.0)
         assertEquals("20,25", InjectionDraft.of(stored).carbs)
         assertEquals(stored, InjectionForm.validate(InjectionDraft.of(stored), now).injection)
+    }
+
+    @Test fun `basal hint is the dose from settings, only for a basal injection`() {
+        val night = bolus().copy(type = InjectionType.NIGHT)
+        assertEquals(12.0, InjectionForm.basalHint(night, "12")!!, 0.0)
+        assertEquals(12.5, InjectionForm.basalHint(night, "12,5")!!, 0.0)
+        assertEquals("12,5", InjectionForm.accept(night, InjectionForm.basalHint(night, "12,5")!!).insulin)
+        assertNull(InjectionForm.basalHint(bolus(), "12"))
+    }
+
+    @Test fun `no basal hint without a dose that can be saved`() {
+        val night = bolus().copy(type = InjectionType.NIGHT)
+        listOf("", "0", "abc", "101").forEach { assertNull(it, InjectionForm.basalHint(night, it)) }
     }
 }

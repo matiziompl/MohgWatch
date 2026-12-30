@@ -5,9 +5,16 @@ object SensorLife {
     private const val HOUR_MS = 3_600_000L
     const val MAX_LIFETIME_HOURS = 30 * 24
 
-    /** Null when no start is set; may be zero or negative once the sensor has expired. */
-    fun remainingMillis(startMillis: Long, lifetimeHours: Int, nowMillis: Long): Long? =
-        if (startMillis <= 0L) null else startMillis + lifetimeHours * HOUR_MS - nowMillis
+    /** Null when neither a start nor a manual end is set; may be zero or negative once the sensor has ended. */
+    fun remainingMillis(startMillis: Long, lifetimeHours: Int, nowMillis: Long, manualEndMillis: Long = 0L): Long? =
+        endMillis(startMillis, lifetimeHours, manualEndMillis)?.let { it - nowMillis }
+
+    /** The manually entered end wins over start plus lifetime. */
+    fun endMillis(startMillis: Long, lifetimeHours: Int, manualEndMillis: Long): Long? = when {
+        manualEndMillis > 0L -> manualEndMillis
+        startMillis > 0L -> startMillis + lifetimeHours * HOUR_MS
+        else -> null
+    }
 
     /** "9 dni", then "1 dzień, 5 godzin", then "23 godziny". */
     fun label(remainingMillis: Long, polish: Boolean): String {
@@ -35,3 +42,11 @@ object SensorLife {
         else -> "$n godzin"
     }
 }
+
+/** A new start means a new sensor, so the manual end of the previous one is dropped. */
+fun UserSettings.withSensorStart(startMillis: Long): UserSettings =
+    copy(xdripSensorStartMillis = startMillis, xdripSensorEndMillis = 0L)
+
+/** Null when the end would not be after the start; 0 returns to start plus lifetime. */
+fun UserSettings.withSensorEnd(endMillis: Long): UserSettings? =
+    if (endMillis != 0L && endMillis <= xdripSensorStartMillis) null else copy(xdripSensorEndMillis = endMillis)
